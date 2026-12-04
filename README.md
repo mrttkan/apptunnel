@@ -21,6 +21,7 @@ A self-hosted, game-aware split tunnel for **Black Desert Online** (TR/MENA serv
 - **Built-in server map.** Known BDO server networks ship with the app, so the client is in the tunnel the moment it connects. Channel names (Calpheon 1, Arsha, …) are resolved from the live server endpoint.
 - **Routes change without dropping connections.** New server networks are learned from the game's live TCP connections. A new route is added only after every open connection to that server has closed, so channel and Solare switches never cut an active session.
 - **Live dashboard.** Game ping and VM ping, loss and jitter, tunnel-vs-direct latency comparison, traffic counters, and a list of every live game connection marked as tunneled or direct.
+- **Not just for BDO.** Add any IPv4 network on the server list (for example Discord's ranges) and it shares the same tunnel. See the [Turkish guide](docs/diger-uygulamalar.md).
 - **Per-app learning.** Pick any running process or `.exe`. Its server networks are learned and can be exported or imported as `apps.json`.
 - **Optional TCP latency tweak.** Sets `TcpAckFrequency`/`TCPNoDelay` on the network adapters. The app records exactly which values it changed and restores them when the tweak is turned off.
 - **Friendly onboarding.** Detects a missing WireGuard install, imports `.conf` profiles by file or clipboard, and stores them in `%ProgramData%\BdoTunnel` so updates never need re-importing.
