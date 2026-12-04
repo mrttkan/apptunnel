@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Windows client (.NET 10)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test BdoTunnel.sln -p:NuGetAudit=false --verbosity minimal
+      - name: Build (Release)
+        run: dotnet build app/BdoTunnel.App/BdoTunnel.App.csproj -c Release -p:NuGetAudit=false --verbosity minimal
+
+  server:
+    name: Server tools (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Monitor tests
+        run: python -m unittest discover -s server/monitor -v
+      - name: Proxy tests
+        run: python -m unittest discover -s server/proxy -v
+      - name: Shell syntax
+        run: for f in $(git ls-files '*.sh'); do bash -n "$f"; done
