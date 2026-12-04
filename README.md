@@ -6,7 +6,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A self-hosted, game-aware split tunnel for **Black Desert Online** (TR/MENA servers). A Windows WPF client sends only the game's server networks through a WireGuard tunnel to a self-managed cloud VM. A small server stack adds a split-TCP relay and usage monitoring with push notifications. It's a free, self-hosted take on what paid "game VPN" services offer, built for a small group of friends.
+A self-hosted, game-aware split tunnel for **Black Desert Online** (TR/MENA servers). A Windows WPF client sends only the game's server networks through a WireGuard tunnel to a self-managed cloud VM. A small server stack adds a split-TCP relay and usage monitoring with push notifications. It's a free, self-hosted take on what paid "game VPN" services offer, built for and used by a small group of friends.
 
 > **Türkçe:** Black Desert Online trafiğini kendi Oracle Cloud VM'iniz üzerinden WireGuard tüneline yönlendiren Windows uygulaması. Arkadaşlar için kurulum: [KURULUM.txt](KURULUM.txt) · İndir: [Releases](https://github.com/mrttkan/bdo-tunnel/releases/latest)
 
@@ -65,7 +65,7 @@ flowchart LR
 - **The app owns its routes.** Every route the app creates is saved in `owned-routes.json`, and cleanup removes only those, so other VPNs and system routes are left alone, even after a crash.
 - **Dry-run build configuration.** `-c DryRun` runs the full UI against fake services, with no admin rights, routes or WireGuard changes. The README screenshots are rendered by the app itself in this mode.
 - **No third-party runtime dependencies.** The client uses only the .NET BCL plus Windows APIs. The server tools use only the Python standard library and Bash.
-- **Honest measurements.** In testing, the direct route to the game servers was about 47–51 ms and the tunneled route about 53–63 ms (VM to game server: about 8.5 ms). The tunnel doesn't lower raw RTT. The expected gain comes from split-TCP and faster ACK handling on lossy last-mile links, and that hasn't been confirmed under real gameplay conditions.
+- **Measured, not promised.** Whether the tunnel helps depends on your ISP's routing at the time. In the first controlled test, the direct route to the game servers was about 47–51 ms and the tunneled route about 53–63 ms (VM to game server: about 8.5 ms). In everyday use, players sometimes see a lower ping through the tunnel, typically when their ISP's direct path is congested or badly routed. That's why the dashboard measures tunneled and direct latency side by side instead of assuming one is better. The split-TCP relay and faster ACK handling are aimed at lossy last-mile links.
 
 ## Getting started (players)
 
