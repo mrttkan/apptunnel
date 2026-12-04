@@ -1,0 +1,14 @@
+bin/
+obj/
+artifacts/
+*.conf
+!server/*.example
+codex-run.log
+dist-yeni/
+
+paket/
+__pycache__/
+paket/
+codex-last.txt
+dist/*.exe
+.claude/
