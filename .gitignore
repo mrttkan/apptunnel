@@ -1,14 +1,16 @@
+# Build output
 bin/
 obj/
 artifacts/
+paket/
+dist/*.exe
+dist-yeni/
+__pycache__/
+
+# WireGuard profiles contain private keys — never commit
 *.conf
 !server/*.example
-codex-run.log
-dist-yeni/
 
-paket/
-__pycache__/
-paket/
-codex-last.txt
-dist/*.exe
+# Local tooling
 .claude/
+*.log
