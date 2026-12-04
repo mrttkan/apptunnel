@@ -2,6 +2,11 @@
 
 All notable changes to BDO Tunnel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each version matches a [release](https://github.com/mrttkan/bdo-tunnel/releases).
 
+## [Unreleased]
+
+### Added
+- Guide for routing other apps through the tunnel, with Discord as the example (`docs/diger-uygulamalar.md`).
+
 ## [v7] — 2026-11-30
 
 ### Added
