@@ -2,6 +2,8 @@
 
 Self-hosted, per-app WireGuard split tunnel for Windows: pick an app, AppTunnel learns the servers it talks to and routes only those through your own server.
 
+[![CI](https://github.com/mrttkan/apptunnel/actions/workflows/ci.yml/badge.svg)](https://github.com/mrttkan/apptunnel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mrttkan/apptunnel?sort=semver&color=8b1d3f)](https://github.com/mrttkan/apptunnel/releases/latest) [![License: MIT](https://img.shields.io/github/license/mrttkan/apptunnel?color=blue)](LICENSE) ![Windows client](https://img.shields.io/badge/client-Windows-0078D6?logo=windows&logoColor=white) ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) ![WireGuard](https://img.shields.io/badge/WireGuard-88171A?logo=wireguard&logoColor=white)
+
 [Türkçe](README.tr.md) · [Usage guide](docs/usage.md) · [Server setup](server/README.md) · [Releases](https://github.com/mrttkan/apptunnel/releases/latest)
 
 <p align="center">
