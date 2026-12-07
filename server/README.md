@@ -1,29 +1,61 @@
-﻿# BDO Tunnel sunucu kurulumu
+﻿# AppTunnel server setup
 
-Bu betikler Ubuntu 24.04 için `wg-bdo` arayüzünü kurar. Üretim Docker uygulamalarının kurallarına dokunmaz; yalnızca WireGuard için belirtilen iptables kurallarını ekler ve kaldırır.
+These scripts configure a WireGuard server (`wg-apptunnel`) on Ubuntu 24.04 (Debian/Ubuntu with `apt-get`). Firewall changes are scoped to the WireGuard interface and `WG_PORT` so unrelated services on the host are left untouched.
 
-## Kurulum
+## Configuration (`/etc/apptunnel/apptunnel.env`)
 
-1. Sunucuda bu dizini gözden geçirip `sudo bash setup.sh` çalıştırın.
-2. Oracle Cloud VCN Security List üzerinde sunucuya gelen **UDP 51820** trafiğine izin verin. Sunucu tarafındaki iptables kuralı bu bulut güvenlik kuralının yerini tutmaz.
-3. Bir arkadaş için `sudo bash add-peer.sh arkadas1` çalıştırın. Çıktıdaki profili güvenli bir yoldan iletin. Profil özel anahtar içerir; paylaşım sonrası dosyayı güvenli tutun.
-4. Eşleri `sudo bash list-peers.sh` ile listeleyin; `sudo bash remove-peer.sh arkadas1` ile kaldırın.
-5. Sunucuyu kaldırmak için `sudo bash uninstall.sh` çalıştırın.
+`setup.sh` creates `/etc/apptunnel/apptunnel.env` on first run (or you can create it beforehand). Override the path with `APPTUNNEL_ENV` if needed.
 
-Kurulum `wg-quick@wg-bdo` hizmetini etkinleştirip başlatır. Betikler VM üzerinde çalıştırılmak üzere verilmiştir; önce içeriği inceleyin. `uninstall.sh` yalnızca bu WireGuard yapılandırmasını, ona ait istemci dosyalarını ve betiğin eklediği sysctl ayar dosyasını siler.
+| Key | Default | Description |
+|---|---|---|
+| `PUBLIC_ENDPOINT` | *(required on first run)* | Public IPv4 address or hostname written to client profiles (e.g. `203.0.113.10` or `vpn.example.com`). |
+| `WAN_IFACE` | Auto-detected default IPv4 route interface | Internet-facing network interface used for `MASQUERADE` and forwarding rules. |
+| `WG_IFACE` | `wg-apptunnel` | WireGuard interface and systemd unit name (`wg-quick@<WG_IFACE>`). |
+| `WG_SUBNET` | `10.66.66.0/24` | IPv4 `/24` tunnel subnet ending in `.0`; the server takes `.1` (`10.66.66.1`). |
+| `WG_PORT` | `51820` | UDP listen port for WireGuard. |
 
-## Saydam TCP proxy (isteğe bağlı)
+## Commands
 
-`proxy/setup-proxy.sh` betiği, `wg-bdo` üzerinden gelen TCP bağlantılarını `SO_ORIGINAL_DST` ile asıl hedeflerine aktaran ayrı bir split-TCP proxy hizmeti kurar. Yalnızca tünel istemcilerinin oyun TCP trafiğine uygulanır; UDP mevcut WireGuard yönlendirme yolunu kullanmaya devam eder. Kurulum ve kaldırma betikleri yalnızca proxy hizmetinin eklediği kuralları yönetir. Önce `proxy/` içeriğini inceleyin; VM'de `sudo bash proxy/setup-proxy.sh` ile kurun, `sudo bash proxy/proxy-status.sh` ile durumu görün ve `sudo bash proxy/remove-proxy.sh` ile kaldırın. Yerel relay testi Linux'ta `python3 server/proxy/test_proxy.py` ile çalıştırılır.
+Review the scripts before running them with `sudo`:
 
-## Kullanım izleme ve ntfy uzaktan kontrol
+1. **Install and start the WireGuard server:**
+   ```bash
+   sudo ./server/setup.sh <public-ip-or-hostname>
+   ```
+   > **Firewall note:** Open **UDP `WG_PORT`** (default `51820`) in your provider's firewall/security list. The host `iptables` rule added by `setup.sh` does not replace your cloud provider's security group or network ACL.
 
-`monitor/setup-monitor.sh` betiğini VM'de sudo ile çalıştırmadan önce inceleyin. `bdo-monitor.service` her 30 saniyede WireGuard eşlerini izler; bağlantı, 30 günlük trafik, günlük 23:55 özeti ve eşik uyarılarını mevcut `/etc/vm-backup/vm.env` içindeki `NTFY_URL` konusuna yollar. Komut konusu ve rastgele erişim anahtarı `/etc/bdo-monitor/monitor.env` dosyasına 0600 izinle yazılır; bu dosyanın değerlerini telefondan komut göndermek için güvenli biçimde kullanın. URL ve anahtar günlüklerde gösterilmez.
+2. **Add a client profile:**
+   ```bash
+   sudo ./server/add-peer.sh <name>
+   ```
+   Peer names must match `^[a-z0-9_-]{1,32}$`. The generated `.conf` is saved under `/etc/wireguard/apptunnel-clients/` and printed to stdout. Deliver it securely—it contains the client's private key.
 
-Bildirimdeki **Bağlantıyı kes** ve **Durum** düğmeleri komut konusuna HTTPS POST yollar. Komut biçimi `<token> durum`, `liste`, `kullanim`, `kes <ad>` veya `ac <ad>` şeklindedir. `kullanim`, her eş için bugünü, son 7 günü ve toplamı gösterir. `durum` engelli eşleri `engelli` olarak listeler; durum yanıtında eş başına işlem düğmesi bulunmaz. Başarılı `kes` bildirimi **Engeli kaldır** düğmesi taşır. Sadece yapılandırmada bilinen küçük harfli eş adları kabul edilir; `sahip` varsayılan olarak uzaktan engellenemez. Engelleme eş bloğunu `/etc/wireguard/bdo-disabled/` içine taşır ve canlı arayüzden çıkarır; açma dosyaya geri koyup `wg syncconf` uygular. `sudo block-peer.sh <ad>`, `sudo unblock-peer.sh <ad>`, `sudo usage.sh [ad]` elle kullanım içindir. Kaldırmak için `sudo monitor/remove-monitor.sh` çalıştırılır.
+3. **List and remove peers:**
+   ```bash
+   sudo ./server/list-peers.sh
+   sudo ./server/remove-peer.sh <name>
+   ```
 
-Komut tokenı, ntfy'nin tek dokunuşlu HTTP eylemi tasarımı nedeniyle bildirim konusuna giden eylem gövdesinde yer alır. Bu, bildirim konusuna erişebilen kişinin eylemi görüp komut tokenını öğrenebileceği anlamına gelir; ntfy konu erişimini gizli tutun. Tokenı ve komut konusunu yenilemek için `sudo bash monitor/rotate-token.sh` çalıştırın; monitor hizmeti otomatik yeniden başlar. Yenilemeden sonra eski eylemler çalışmaz.
+4. **Uninstall:**
+   ```bash
+   sudo ./server/uninstall.sh          # keeps /etc/apptunnel/apptunnel.env
+   sudo ./server/uninstall.sh --purge  # also removes /etc/apptunnel/apptunnel.env
+   ```
+   `uninstall.sh` stops `wg-quick@$WG_IFACE`, removes its WireGuard config/keys, client directory, and AppTunnel's `sysctl` file (restoring the previous `net.ipv4.ip_forward` value), while leaving installed packages untouched.
 
-**Kendi ntfy sunucusu (2026-11-23):** VM'de `/etc/izleme/bdo.env` varsa (ayrı bir ntfy kurulum betiği yazar: `BDO_NTFY_URL`, `BDO_NTFY_TOKEN`, `BDO_BUTON_TOKEN`) bildirimler `ntfy.mertkan.dev/bdo`, komutlar `ntfy.mertkan.dev/bdo-komut` konusuna gider. Sunucu deny-all: `bdo` konusunu yalnız `mert` okur; butonlar yalnız `bdo-komut`'a yazabilen ayrı token taşır. Böylece peer adları ve komut tokenı herkese açık ntfy.sh'te görünmez. "wg-bdo / TCP proxy kapandı-açıldı" uyarıları VM'den bağımsız kanal olarak ntfy.sh'e de (peer adı ve buton olmadan) gider. Dosya yoksa eski davranış (ntfy.sh + `NTFY_CMD_TOPIC`) sürer. Taşımadan sonra `rotate-token.sh` ile eski, ntfy.sh'te görünmüş tokenı yenileyin.
+## Transparent split-TCP proxy (optional)
 
-`python3 -m unittest discover -s server/monitor -v` izleyicinin saf mantık testlerini herhangi bir işletim sisteminde çalıştırır.
+`server/proxy/setup-proxy.sh` installs `apptunnel-tcp-proxy.service`, a Python `SO_ORIGINAL_DST` split-TCP relay running as an unprivileged `apptunnel-proxy` user and listening only on the WireGuard server IP (`10.66.66.1:15820` by default). It applies only to TCP traffic arriving on `$WG_IFACE`; UDP continues through standard WireGuard forwarding.
+
+```bash
+sudo ./server/proxy/setup-proxy.sh
+sudo ./server/proxy/proxy-status.sh
+sudo ./server/proxy/remove-proxy.sh
+```
+
+## Server tests
+
+```bash
+bash server/test_lib.sh
+python3 -m unittest discover -s server/proxy -v
+```
