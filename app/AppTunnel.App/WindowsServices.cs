@@ -5,9 +5,9 @@ using System.Net.Sockets;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
-using BdoTunnel.Core;
+using AppTunnel.Core;
 
-namespace BdoTunnel.App;
+namespace AppTunnel.App;
 
 public sealed class AppSettings
 {
@@ -18,7 +18,7 @@ public sealed class AppSettings
     public bool AllowFullTunnel { get; set; }
     public bool StartWithWindows { get; set; }
     public bool AutoConnectWithGame { get; set; }
-    public List<string> ProcessNames { get; set; } = ["BlackDesert64.exe"];
+    public List<string> ProcessNames { get; set; } = [];
     public double LastOffAverageMs { get; set; }
     public bool TcpAckOptimizationEnabled { get; set; } = true;
     public bool TcpAckAdapterRestartPending { get; set; }
@@ -54,11 +54,11 @@ public sealed class WindowsTcpAckRegistry : ITcpAckRegistry
 
 public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
 {
-    public static bool DryRun { get; private set; } = Environment.GetEnvironmentVariable("BDOTUNNEL_DRYRUN") == "1" || Environment.GetCommandLineArgs().Contains("--dry-run", StringComparer.OrdinalIgnoreCase) || Environment.GetCommandLineArgs().Contains("--demo-data", StringComparer.OrdinalIgnoreCase);
+    public static bool DryRun { get; private set; } = Environment.GetEnvironmentVariable("APPTUNNEL_DRYRUN") == "1" || Environment.GetCommandLineArgs().Contains("--dry-run", StringComparer.OrdinalIgnoreCase) || Environment.GetCommandLineArgs().Contains("--demo-data", StringComparer.OrdinalIgnoreCase);
     public static readonly string DataDirectory = DryRun
-        ? (Environment.GetEnvironmentVariable("BDOTUNNEL_DRYRUN_DIR") ?? Path.Combine(Path.GetTempPath(), $"BdoTunnel-dryrun-{Environment.ProcessId}"))
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "BdoTunnel");
-    public static readonly string ProfilePath = Path.Combine(DataDirectory, "BdoTunnel.conf");
+        ? (Environment.GetEnvironmentVariable("APPTUNNEL_DRYRUN_DIR") ?? Path.Combine(Path.GetTempPath(), $"AppTunnel-dryrun-{Environment.ProcessId}"))
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AppTunnel");
+    public static readonly string ProfilePath = Path.Combine(DataDirectory, "AppTunnel.conf");
     public static readonly string ServersPath = Path.Combine(DataDirectory, "servers.txt");
     public static readonly string AppsPath = Path.Combine(DataDirectory, "apps.json");
     public static readonly string SettingsPath = Path.Combine(DataDirectory, "settings.json");
@@ -68,6 +68,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     private static readonly string WgPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wg.exe");
     private static readonly string WireguardPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard", "wireguard.exe");
     private readonly HashSet<string> ownedRoutes = new(StringComparer.Ordinal);
+    private string? resolvedEndpointIp;
     private bool ownsTunnelService;
     private string? vmRouteAddress;
     private readonly ITcpAckRegistry tcpAckRegistry;
@@ -92,11 +93,12 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     }
     public AppSettings Settings { get; private set; } = new();
     public string? ProfileAddress => File.Exists(ProfilePath) ? WireGuardProfile.GetAddress(File.ReadAllText(ProfilePath)) : null;
+    public string? EndpointIp => File.Exists(ProfilePath) ? WireGuardProfile.GetEndpointIp(File.ReadAllText(ProfilePath), resolvedEndpointIp) : null;
     public List<string> KnownServers { get; set; } = [];
     public AppsDocument Apps { get; set; } = new();
     public string LastLog { get { lock (logGate) return string.Join(Environment.NewLine, logTail); } }
     public int LogVersion { get; private set; }
-    /// <summary>Uygulamanın eklediği oyun rotaları (VM /32 rotası hariç).</summary>
+    /// <summary>Uygulamanın eklediği uygulama rotaları (sunucu /32 rotası hariç).</summary>
     public IReadOnlyCollection<string> OwnedGameRoutes => ownedRoutes.Where(route => route != vmRouteAddress + "/32" && !route.StartsWith("10.66.66.", StringComparison.Ordinal)).ToArray();
     public int TunnelInterfaceIndex => FindTunnelInterface();
     public Action<string>? Progress { get; set; }
@@ -145,7 +147,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
             var deadline = DateTime.UtcNow.AddSeconds(5);
             while (nic is null && DateTime.UtcNow < deadline) { await Task.Delay(200, ct); nic = FindTunnelNetworkInterface(); }
         }
-        if (nic is null) { Log("TCP ACK: BdoTunnel arayüz kayıt defteri anahtarı henüz yok."); return; }
+        if (nic is null) { Log("TCP ACK: AppTunnel arayüz kayıt defteri anahtarı henüz yok."); return; }
         if (enabled)
         {
             var changed = !Equals(tcpAckRegistry.GetValue(nic.Id, "TcpAckFrequency"), 1) || !Equals(tcpAckRegistry.GetValue(nic.Id, "TCPNoDelay"), 1);
@@ -157,7 +159,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
                 if (TcpAckOptimization.ShouldRestartAdapter(true, watchedGameRunning))
                 {
                     Settings.TcpAckAdapterRestartPending = true;
-                    Log("TCP ACK arayüz yeniden başlatması ertelendi: izlenen oyun çalışıyor; sonraki tünel başlangıcında uygulanacak.");
+                    Log("TCP ACK arayüz yeniden başlatması ertelendi: izlenen uygulama çalışıyor; sonraki tünel başlangıcında uygulanacak.");
                 }
                 else if (TcpAckOptimization.ShouldRestartAdapter(true, false))
                 {
@@ -165,7 +167,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
                     await Task.Delay(700, ct);
                     await RunAsync("netsh.exe", ["interface", "set", "interface", $"name={nic.Name}", "admin=enabled"], ct);
                     Settings.TcpAckAdapterRestartPending = false;
-                    Log($"Yalnızca BdoTunnel arayüzü yeniden başlatıldı: {nic.Name}.");
+                    Log($"Yalnızca AppTunnel arayüzü yeniden başlatıldı: {nic.Name}.");
                 }
             }
             else if (nic.OperationalStatus != OperationalStatus.Up) Settings.TcpAckAdapterRestartPending = false;
@@ -228,8 +230,8 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     }
 
     private static NetworkInterface? FindTunnelNetworkInterface()
-        => NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name.Equals("BdoTunnel", StringComparison.OrdinalIgnoreCase)
-            || n.Description.Contains("BdoTunnel", StringComparison.OrdinalIgnoreCase)
+        => NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name.Equals("AppTunnel", StringComparison.OrdinalIgnoreCase)
+            || n.Description.Contains("AppTunnel", StringComparison.OrdinalIgnoreCase)
             || n.GetIPProperties().UnicastAddresses.Any(a => a.Address.ToString().StartsWith("10.66.66.", StringComparison.Ordinal)));
 
     private static bool IsPhysicalAdapter(NetworkInterface nic)
@@ -247,9 +249,9 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     }
     public string? PhysicalAddressForEndpoint(string remoteIp)
     {
-        // The game target may now resolve through BdoTunnel. Select the physical interface
+        // The app's target may now resolve through AppTunnel. Select the physical interface
         // from the WireGuard endpoint bypass route instead, then bind the direct probe to it.
-        var endpoint = "92.5.137.228";
+        string? endpoint = null;
         try
         {
             foreach (var line in File.ReadAllLines(ProfilePath))
@@ -261,6 +263,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
                 if (IPAddress.TryParse(host, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork) endpoint = host;
                 break;
             }
+            if (endpoint is null) { Log("Profilde IPv4 Endpoint yok; doğrudan yol ölçümü atlandı."); return null; }
             if (!IPAddress.TryParse(endpoint, out var ip)) return null;
             return GetBestRoute(BitConverter.ToUInt32(ip.GetAddressBytes()), 0, out var route) == 0 ? PhysicalIpv4Address((int)route.InterfaceIndex) : null;
         }
@@ -272,7 +275,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         try { Settings = await ReadJsonAsync(SettingsPath, new AppSettings(), ct); }
         catch (Exception ex) { Settings = new AppSettings(); Log("Ayarlar okunamadı, varsayılanlar kullanılıyor: " + ex); }
         Settings ??= new AppSettings();
-        Settings.ProcessNames ??= ["BlackDesert64.exe"];
+        Settings.ProcessNames ??= [];
         Settings.PhysicalTcpAckOwnedValues ??= [];
         if (Settings.Version < 2) { Settings.RouteNewServersImmediately = true; Settings.Version = 2; }
         // v7: yeni sunucular artık güvenli şekilde (canlı bağlantı yokken) eklenir; rota silip ekleme yok.
@@ -285,10 +288,9 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         try
         {
             if (File.Exists(AppsPath)) Apps = AppsDocumentJson.Deserialize(await File.ReadAllTextAsync(AppsPath, ct));
-            else Apps = AppsDocumentJson.MigrateLegacy(shippedList + Environment.NewLine + storedList, [new WatchedApp("BlackDesert64.exe", null, true, [])]);
+            else Apps = AppsDocumentJson.MigrateLegacy(shippedList + Environment.NewLine + storedList, []);
         }
-        catch (Exception ex) { Apps = AppsDocumentJson.MigrateLegacy(shippedList + Environment.NewLine + storedList, [new WatchedApp("BlackDesert64.exe", null, true, [])]); Log("apps.json bozuk, sunucu listesiyle yeniden oluşturuldu: " + ex.Message); }
-        if (Apps.Apps.Count == 0) Apps.Apps.Add(new WatchedApp("BlackDesert64.exe", null, true, []));
+        catch (Exception ex) { Apps = AppsDocumentJson.MigrateLegacy(shippedList + Environment.NewLine + storedList, []); Log("apps.json bozuk, sunucu listesiyle yeniden oluşturuldu: " + ex.Message); }
         KnownServers = Apps.ManualPrefixes.ToList();
         try { await SaveAppsAsync(ct); await SaveServersAsync(ct); } catch (Exception ex) { Log("Başlangıç verisi kaydedilemedi: " + ex.Message); }
         if (!DryRun)
@@ -299,12 +301,12 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
                 if (File.Exists(ServiceMarkerPath))
                 {
                     ownsTunnelService = true;
-                    await UninstallAsync("BdoTunnel", ct);
+                    await UninstallAsync("AppTunnel", ct);
                 }
                 else
                 {
-                    var service = await RunAsync("sc.exe", ["query", "WireGuardTunnel$BdoTunnel"], ct, allowFailure: true);
-                    if (service.ExitCode == 0) Log("Var olan BdoTunnel hizmeti bulundu. Tüneli açarken çakışırsa WireGuard GUI'de BdoTunnel'i kapatıp kaldırın.");
+                    var service = await RunAsync("sc.exe", ["query", "WireGuardTunnel$AppTunnel"], ct, allowFailure: true);
+                    if (service.ExitCode == 0) Log("Var olan AppTunnel hizmeti bulundu. Tüneli açarken çakışırsa WireGuard GUI'de AppTunnel'i kapatıp kaldırın.");
                 }
             }
             catch (Exception ex) { Log("Eski tünel temizlenemedi: " + ex); }
@@ -331,6 +333,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     public async Task ImportProfileAsync(string text, CancellationToken ct)
     {
         var normalized = WireGuardProfile.Normalize(text);
+        resolvedEndpointIp = null;
         await File.WriteAllTextAsync(ProfilePath, normalized, ct);
         if (!DryRun) RestrictFile(ProfilePath);
         Log("WireGuard profili içe aktarıldı.");
@@ -342,22 +345,22 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         if (DryRun) { Log("DRY-RUN: WireGuard tünel hizmeti kurulum no-op: " + profilePath); return; }
         if (App.SimulateMissingWireGuard) throw new FileNotFoundException("WireGuard kurulu değil.");
         if (!File.Exists(WireguardPath)) throw new FileNotFoundException("WireGuard kurulu değil.");
-        if (FindTunnelInterface() >= 0) throw new InvalidOperationException("BdoTunnel arayüzü zaten var. WireGuard GUI'de BdoTunnel tünelini kapatıp kaldırın, sonra yeniden deneyin.");
-        var existing = await RunAsync("sc.exe", ["query", "WireGuardTunnel$BdoTunnel"], cancellationToken, allowFailure: true);
-        if (existing.ExitCode == 0) throw new InvalidOperationException("BdoTunnel hizmeti zaten var (muhtemelen WireGuard GUI tarafından içe aktarıldı). WireGuard GUI'de BdoTunnel'i kapatıp kaldırın, sonra yeniden deneyin.");
+        if (FindTunnelInterface() >= 0) throw new InvalidOperationException("AppTunnel arayüzü zaten var. WireGuard GUI'de AppTunnel tünelini kapatıp kaldırın, sonra yeniden deneyin.");
+        var existing = await RunAsync("sc.exe", ["query", "WireGuardTunnel$AppTunnel"], cancellationToken, allowFailure: true);
+        if (existing.ExitCode == 0) throw new InvalidOperationException("AppTunnel hizmeti zaten var (muhtemelen WireGuard GUI tarafından içe aktarıldı). WireGuard GUI'de AppTunnel'i kapatıp kaldırın, sonra yeniden deneyin.");
         ReportProgress("WireGuard tünel hizmeti kuruluyor…");
         ownsTunnelService = true;
         File.WriteAllText(ServiceMarkerPath, "owned");
         var result = await RunAsync(WireguardPath, ["/installtunnelservice", profilePath], cancellationToken);
         Log($"Hizmet kurulumu başarılı (çıkış kodu {result.ExitCode}): {result.Output}");
-        ReportProgress("BdoTunnel ağ arayüzü bekleniyor…");
+        ReportProgress("AppTunnel ağ arayüzü bekleniyor…");
         for (var i = 0; i < 30; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (FindTunnelInterface() >= 0) return;
             await Task.Delay(500, cancellationToken);
         }
-        throw new TimeoutException("BdoTunnel arayüzü 15 saniye içinde görünmedi.");
+        throw new TimeoutException("AppTunnel arayüzü 15 saniye içinde görünmedi.");
     }
     public async Task UninstallAsync(string name, CancellationToken cancellationToken)
     {
@@ -373,14 +376,15 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
             catch (Exception ex) { Log("Tünel hizmeti kaldırılamadı: " + ex.Message); }
         }
     }
-    public async Task<string> GetWgDumpAsync(CancellationToken ct) => DryRun ? "private\t0\t0\n" : (await RunAsync(WgPath, ["show", "BdoTunnel", "dump"], ct)).Output;
+    public async Task<string> GetWgDumpAsync(CancellationToken ct) => DryRun ? "private\t0\t0\n" : (await RunAsync(WgPath, ["show", "AppTunnel", "dump"], ct)).Output;
 
     public async Task AddEndpointBypassAsync(string endpoint, CancellationToken cancellationToken)
     {
-        if (DryRun) { Log("DRY-RUN: endpoint bypass rota no-op: " + endpoint); return; }
-        ReportProgress("Fiziksel ağ geçidi üzerinden sunucu atlama rotası ekleniyor…");
         if (!IPAddress.TryParse(endpoint, out var endpointAddress) || endpointAddress.AddressFamily != AddressFamily.InterNetwork)
             throw new InvalidOperationException($"WireGuard uç noktası geçersiz: {endpoint}");
+        resolvedEndpointIp = endpointAddress.ToString();
+        if (DryRun) { Log("DRY-RUN: endpoint bypass rota no-op: " + endpoint); return; }
+        ReportProgress("Fiziksel ağ geçidi üzerinden sunucu atlama rotası ekleniyor…");
         if (GetBestRoute(BitConverter.ToUInt32(endpointAddress.GetAddressBytes()), 0, out var bestRoute) != 0)
             throw new InvalidOperationException("WireGuard uç noktası için Windows fiziksel rota bulamadı; varsayılan ağ geçidini denetleyin.");
         var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n =>
@@ -435,10 +439,10 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         var fullTunnelRoute = AppRoutes.FullTunnelPrefixes.Contains(prefix, StringComparer.Ordinal);
         var normalized = prefix;
         if (!fullTunnelRoute && !ServerPrefix.TryNormalize(prefix, out normalized)) return;
-        if (normalized == "92.5.137.228/32") return;
+        if (EndpointIp is { } endpoint && normalized == endpoint + "/32") return;
         if (ownedRoutes.Contains(normalized)) return;
         var index = FindTunnelInterface();
-        if (index < 0) throw new InvalidOperationException("BdoTunnel arayüzü bulunamadı.");
+        if (index < 0) throw new InvalidOperationException("AppTunnel arayüzü bulunamadı.");
         var pieces = normalized.Split('/');
         var prefixLength = int.Parse(pieces[1]);
         var mask = PrefixMask(prefixLength);
@@ -453,7 +457,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     public async Task RemoveGameRouteAsync(string prefix, CancellationToken cancellationToken)
     {
         if (DryRun) { Log("DRY-RUN: rota silme no-op: " + prefix); ownedRoutes.Remove(prefix); return; }
-        if (!ownedRoutes.Contains(prefix) || prefix == "92.5.137.228/32") return;
+        if (!ownedRoutes.Contains(prefix)) return;
         var pieces = prefix.Split('/');
         try { await RunAsync("route.exe", ["DELETE", pieces[0], "MASK", PrefixMask(int.Parse(pieces[1])), "0.0.0.0"], cancellationToken, allowFailure: true); } catch { }
         ownedRoutes.Remove(prefix);
@@ -466,7 +470,6 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         vmRouteAddress = null; vmRouteInterface = -1;
         foreach (var prefix in ownedRoutes.ToArray())
         {
-            if (prefix == "92.5.137.228/32") continue;
             var pieces = prefix.Split('/');
             try { await RunAsync("route.exe", ["DELETE", pieces[0], "MASK", PrefixMask(int.Parse(pieces[1])), "0.0.0.0"], cancellationToken); }
             catch { }
@@ -485,7 +488,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     {
         KnownServers = ServerList.Parse(string.Join(Environment.NewLine, KnownServers)).ToList();
         Apps.ManualPrefixes = KnownServers.ToList();
-        await File.WriteAllTextAsync(ServersPath, "# Oyun sunucuları (IPv4 veya CIDR)" + Environment.NewLine + string.Join(Environment.NewLine, KnownServers) + Environment.NewLine, ct);
+        await File.WriteAllTextAsync(ServersPath, "# Uygulama ağları (IPv4 veya CIDR)" + Environment.NewLine + string.Join(Environment.NewLine, KnownServers) + Environment.NewLine, ct);
         await File.WriteAllTextAsync(AppsPath, AppsDocumentJson.Serialize(Apps), ct);
     }
     public async Task SaveSettingsAsync(CancellationToken ct)
@@ -522,8 +525,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         foreach (var prefix in ownedRoutes.ToArray())
         {
             var p = prefix.Split('/');
-            if (prefix != "92.5.137.228/32")
-                try { Process.Start(new ProcessStartInfo("route.exe", $"DELETE {p[0]} MASK {PrefixMask(int.Parse(p[1]))} 0.0.0.0") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(3000); } catch { }
+            try { Process.Start(new ProcessStartInfo("route.exe", $"DELETE {p[0]} MASK {PrefixMask(int.Parse(p[1]))} 0.0.0.0") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(3000); } catch { }
             ownedRoutes.Remove(prefix);
         }
         SaveOwnedRoutes();
@@ -552,7 +554,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run", true);
-            if (Settings.StartWithWindows) key?.SetValue("BdoTunnel", '"' + Environment.ProcessPath + '"'); else key?.DeleteValue("BdoTunnel", false);
+            if (Settings.StartWithWindows) key?.SetValue("AppTunnel", '"' + Environment.ProcessPath + '"'); else key?.DeleteValue("AppTunnel", false);
         }
         catch (Exception ex) { Log("Başlangıç ayarı uygulanamadı: " + ex.Message); }
     }
@@ -661,7 +663,7 @@ public static class NetworkProbe
             await client.ConnectAsync(ip, port, timeout.Token);
             var connectMs = sw.Elapsed.TotalMilliseconds;
             // Tünelde bağlantıyı VM'deki proxy karşılar; bağlanma süresi yalnızca PC-VM arasını gösterir.
-            // Oyun sunucusu bağlanınca ilk baytı kendisi yollar: ilk bayta kadar geçen süre uçtan uca
+            // Uygulama bağlantısı ilk baytı gönderene kadar geçen süre uçtan uca
             // iki gidiş-dönüş eder, yarısı gerçek gecikmedir. Bayt gelmezse bağlanma süresine dönülür.
             try
             {

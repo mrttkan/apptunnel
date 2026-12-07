@@ -1,4 +1,4 @@
-<Application x:Class="BdoTunnel.App.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Application x:Class="AppTunnel.App.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
     <SolidColorBrush x:Key="Window" Color="#16080C"/><SolidColorBrush x:Key="Panel" Color="#240E15"/><SolidColorBrush x:Key="Panel2" Color="#2E121B"/><SolidColorBrush x:Key="Muted" Color="#C9A9B2"/><SolidColorBrush x:Key="Accent" Color="#8E1B3A"/><SolidColorBrush x:Key="AccentBright" Color="#C2335A"/><SolidColorBrush x:Key="Input" Color="#12060A"/><SolidColorBrush x:Key="Line" Color="#4A1E2B"/><SolidColorBrush x:Key="Good" Color="#5BD69A"/><SolidColorBrush x:Key="Bad" Color="#FF5C7A"/><SolidColorBrush x:Key="Led" Color="#FF6B86"/><SolidColorBrush x:Key="LedDim" Color="#8C3A4E"/>
     <Style TargetType="Window"><Setter Property="Background" Value="{StaticResource Window}"/><Setter Property="Foreground" Value="#F7ECEF"/><Setter Property="FontFamily" Value="Segoe UI"/></Style>

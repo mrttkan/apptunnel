@@ -1,7 +1,7 @@
-using BdoTunnel.Core;
+using AppTunnel.Core;
 using System.Windows;
 
-namespace BdoTunnel.App;
+namespace AppTunnel.App;
 
 public partial class App : System.Windows.Application
 {
@@ -15,7 +15,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        if (base.MainWindow is BdoTunnel.App.MainWindow window) window.CleanupForExit();
+        if (base.MainWindow is AppTunnel.App.MainWindow window) window.CleanupForExit();
         base.OnSessionEnding(e);
     }
 
@@ -23,7 +23,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
         DemoData = e.Args.Contains("--demo-data", StringComparer.OrdinalIgnoreCase);
-        IsDryRun = e.Args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase) || DemoData || Environment.GetEnvironmentVariable("BDOTUNNEL_DRYRUN") == "1";
+        IsDryRun = e.Args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase) || DemoData || Environment.GetEnvironmentVariable("APPTUNNEL_DRYRUN") == "1";
         SimulateMissingWireGuard = IsDryRun && e.Args.Contains("--dry-run-missing-wireguard", StringComparer.OrdinalIgnoreCase);
         var screenshotIndex = Array.FindIndex(e.Args, arg => arg.Equals("--screenshot", StringComparison.OrdinalIgnoreCase));
         if (screenshotIndex >= 0 && screenshotIndex + 1 < e.Args.Length) ScreenshotDirectory = e.Args[screenshotIndex + 1];
@@ -44,7 +44,7 @@ public partial class App : System.Windows.Application
                 }
             }
             if (fakeProfile && !File.Exists(AppServices.ProfilePath))
-                await Services.ImportProfileAsync("[Interface]\nPrivateKey = dry-run-placeholder\nAddress = 10.66.66.2/32\n\n[Peer]\nPublicKey = dry-run-placeholder\nAllowedIPs = 0.0.0.0/0\nEndpoint = 92.5.137.228:51820\n", CancellationToken.None);
+                await Services.ImportProfileAsync("[Interface]\nPrivateKey = dry-run-placeholder\nAddress = 10.66.66.2/32\n\n[Peer]\nPublicKey = dry-run-placeholder\nAllowedIPs = 0.0.0.0/0\nEndpoint = 198.51.100.1:51820\n", CancellationToken.None);
         }
         catch (Exception ex) { Services.Log("Başlatma hatası:" + Environment.NewLine + ex); }
         var window = new MainWindow();
@@ -66,6 +66,6 @@ public partial class App : System.Windows.Application
     {
         try { Services.Log($"İşlenmeyen hata ({source}):{Environment.NewLine}{exception}"); } catch { }
         if (Current?.Dispatcher is { } dispatcher && !dispatcher.HasShutdownStarted)
-            dispatcher.BeginInvoke(() => MessageBox.Show($"Beklenmeyen bir hata oluştu. Ayrıntılar günlük dosyasına yazıldı.\n\n{exception.Message}", "BDO Tunnel hatası", MessageBoxButton.OK, MessageBoxImage.Error));
+            dispatcher.BeginInvoke(() => MessageBox.Show($"Beklenmeyen bir hata oluştu. Ayrıntılar günlük dosyasına yazıldı.\n\n{exception.Message}", "AppTunnel hatası", MessageBoxButton.OK, MessageBoxImage.Error));
     }
 }

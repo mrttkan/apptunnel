@@ -5,11 +5,11 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "app", "app", "{F95F473B-E98A-ACD6-1986-755F447BE36F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BdoTunnel.Core", "app\BdoTunnel.Core\BdoTunnel.Core.csproj", "{95C6E8B3-F970-4E89-9AE0-DA8FB7C84901}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppTunnel.Core", "app\AppTunnel.Core\AppTunnel.Core.csproj", "{95C6E8B3-F970-4E89-9AE0-DA8FB7C84901}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BdoTunnel.Tests", "app\BdoTunnel.Tests\BdoTunnel.Tests.csproj", "{85E26A0D-F33E-4554-8C3E-FE94B97F9715}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppTunnel.Tests", "app\AppTunnel.Tests\AppTunnel.Tests.csproj", "{85E26A0D-F33E-4554-8C3E-FE94B97F9715}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BdoTunnel.App", "app\BdoTunnel.App\BdoTunnel.App.csproj", "{61C86F92-0CF7-42D8-B70C-56922B3BFB35}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AppTunnel.App", "app\AppTunnel.App\AppTunnel.App.csproj", "{61C86F92-0CF7-42D8-B70C-56922B3BFB35}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
