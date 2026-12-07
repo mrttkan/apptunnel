@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Transparent TCP split proxy for BDO WireGuard traffic."""
+"""Transparent split-TCP proxy for AppTunnel WireGuard clients."""
 import asyncio
 import ipaddress
 import logging
+import os
 import socket
 import struct
 import time
 from collections import Counter
 
-LISTEN_HOST = "10.66.66.1"
+LISTEN_HOST = os.environ.get("APPTUNNEL_PROXY_HOST", "10.66.66.1")
 LISTEN_PORT = 15820
 SO_ORIGINAL_DST = 80
 BUFFER_SIZE = 4096
