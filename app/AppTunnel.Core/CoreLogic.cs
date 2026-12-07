@@ -2,7 +2,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace BdoTunnel.Core;
+namespace AppTunnel.Core;
 
 public static class WireGuardProfile
 {
@@ -23,7 +23,7 @@ public static class WireGuardProfile
         }
         return null;
     }
-    /// <summary>[Peer] Endpoint satırındaki IPv4 adresini döndürür (ör. 92.5.137.228:51820 → 92.5.137.228).</summary>
+    /// <summary>IPv4 address of the [Peer] Endpoint line (e.g. 198.51.100.42:51820 -> 198.51.100.42); null for hostnames.</summary>
     public static string? GetEndpointHost(string text)
     {
         foreach (var raw in text.Replace("\r", "").Split('\n'))
@@ -38,6 +38,30 @@ public static class WireGuardProfile
         }
         return null;
     }
+    /// <summary>Host part of the [Peer] Endpoint line (IPv4 address or hostname), or null.</summary>
+    public static string? GetEndpointName(string text)
+    {
+        foreach (var raw in text.Replace("\r", "").Split('\n'))
+        {
+            var line = raw.Trim();
+            var equals = line.IndexOf('=');
+            if (equals <= 0 || !line[..equals].Trim().Equals("Endpoint", StringComparison.OrdinalIgnoreCase)) continue;
+            var value = line[(equals + 1)..].Trim();
+            var colon = value.LastIndexOf(':');
+            var host = (colon > 0 ? value[..colon] : value).Trim();
+            return host.Length == 0 ? null : host;
+        }
+        return null;
+    }
+    /// <summary>IPv4 endpoint address from a literal profile endpoint or its resolved hostname.</summary>
+    public static string? GetEndpointIp(string text, string? resolvedHostnameIp = null)
+    {
+        var literal = GetEndpointHost(text);
+        if (literal is not null) return literal;
+        if (GetEndpointName(text) is null || !IPAddress.TryParse(resolvedHostnameIp, out var resolved) || resolved.AddressFamily != AddressFamily.InterNetwork) return null;
+        return resolved.ToString();
+    }
+
     public static string Normalize(string text)
     {
         var lines = text.Replace("\r", "").Split('\n');
@@ -118,7 +142,7 @@ public static class ServerList
             var item = raw.Split('#', 2)[0].Trim();
             if (item.Length == 0) continue;
             if (!ServerPrefix.TryNormalize(item, out var normalized)) throw new FormatException($"Geçersiz IPv4/CIDR: {item}");
-            if (!normalized.StartsWith("92.5.137.228/", StringComparison.Ordinal)) result.Add(normalized);
+            result.Add(normalized);
         }
         return result.ToArray();
     }
@@ -129,7 +153,7 @@ public static class ServerList
         foreach (var raw in text.Replace("\r", "").Split('\n'))
         {
             var item = raw.Split('#', 2)[0].Trim();
-            if (ServerPrefix.TryNormalize(item, out var normalized) && normalized != "92.5.137.228/32") result.Add(normalized);
+            if (ServerPrefix.TryNormalize(item, out var normalized)) result.Add(normalized);
         }
         return result.ToArray();
     }
@@ -152,7 +176,7 @@ public static class ServerPrefix
         var results = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var address in addresses)
         {
-            if (!TryGetV4(address, out var value) || IsNonPublic(value) || value == 0x5c0589e4) continue;
+            if (!TryGetV4(address, out var value) || IsNonPublic(value)) continue;
             var mask = prefixLength == 0 ? 0u : uint.MaxValue << (32 - prefixLength);
             results.Add($"{Format(value & mask)}/{prefixLength}");
         }
@@ -206,15 +230,13 @@ public sealed record GameEndpoint(string Ip, int Port);
 
 public static class GamePingLogic
 {
-    /// <summary>BDO kanal (oyun dünyası) sunucuları 8889 portunu kullanır; varsa öncelik onlardadır.</summary>
-    public const int ChannelPort = 8889;
-
+    /// <summary>
+    /// Picks the connection to measure: the most recent live connection to a public address that is not
+    /// plain HTTPS (443 is usually CDN/web traffic, not the app's own server); otherwise the remembered one.
+    /// </summary>
     public static GameEndpoint? SelectTarget(IEnumerable<(string Ip, int Port)> liveConnections, GameEndpoint? persisted)
     {
         var live = liveConnections.ToArray();
-        foreach (var connection in live)
-            if (connection.Port == ChannelPort && ServerPrefix.FromLearnedAddresses([connection.Ip], 32).Count > 0)
-                return new GameEndpoint(connection.Ip, connection.Port);
         foreach (var connection in live.Reverse())
             if (connection.Port != 443 && ServerPrefix.FromLearnedAddresses([connection.Ip], 32).Count > 0)
                 return new GameEndpoint(connection.Ip, connection.Port);
@@ -274,19 +296,33 @@ public static class PingStatistics
 public interface ITunnelService { Task InstallAsync(string profilePath, CancellationToken cancellationToken); Task UninstallAsync(string name, CancellationToken cancellationToken); }
 public interface IRouteManager { Task RemoveOwnedRoutesAsync(CancellationToken cancellationToken); Task AddEndpointBypassAsync(string endpoint, CancellationToken cancellationToken); Task AddGameRouteAsync(string prefix, CancellationToken cancellationToken); }
 public interface IProfileStore { Task<string?> GetProfilePathAsync(CancellationToken cancellationToken); }
-public sealed class TunnelCoordinator(ITunnelService tunnel, IRouteManager routes, IProfileStore profiles)
+public sealed class TunnelCoordinator(ITunnelService tunnel, IRouteManager routes, IProfileStore profiles,
+    Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
 {
+    private readonly Func<string, CancellationToken, Task<IPAddress[]>> resolveHost = resolve ?? Dns.GetHostAddressesAsync;
+
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var path = await profiles.GetProfilePathAsync(cancellationToken) ?? throw new InvalidOperationException("Önce WireGuard profili ekleyin.");
+        var text = await File.ReadAllTextAsync(path, cancellationToken);
+        var endpoint = WireGuardProfile.GetEndpointHost(text) ?? await ResolveIpv4Async(WireGuardProfile.GetEndpointName(text), cancellationToken);
         await tunnel.InstallAsync(path, cancellationToken);
-        var endpoint = WireGuardProfile.GetEndpointHost(await File.ReadAllTextAsync(path, cancellationToken)) ?? "92.5.137.228";
         await routes.AddEndpointBypassAsync(endpoint, cancellationToken);
     }
+
+    private async Task<string> ResolveIpv4Async(string? host, CancellationToken cancellationToken)
+    {
+        if (host is null) throw new InvalidOperationException("Profilde [Peer] Endpoint satırı yok.");
+        var addresses = await resolveHost(host, cancellationToken);
+        return addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork)?.ToString()
+            ?? throw new InvalidOperationException($"Endpoint adı IPv4 adresine çözülemedi: {host}");
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await routes.RemoveOwnedRoutesAsync(cancellationToken);
-        await tunnel.UninstallAsync("BdoTunnel", cancellationToken);
+        await tunnel.UninstallAsync("AppTunnel", cancellationToken);
     }
+
     public async Task CleanupAsync(CancellationToken cancellationToken) => await StopAsync(cancellationToken);
 }

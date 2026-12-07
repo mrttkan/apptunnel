@@ -1,0 +1,11 @@
+{
+  "Apps": [
+    { "ExeName": "BlackDesert64.exe", "FullPath": null, "Enabled": true, "Prefixes": [] }
+  ],
+  "ManualPrefixes": [
+    "123.253.173.0/24", "45.223.26.0/24", "103.97.48.0/24", "54.150.104.0/24", "13.115.152.0/24",
+    "104.237.62.0/24", "23.215.2.0/24", "2.17.251.0/24", "23.73.2.0/24"
+  ],
+  "LastGameServerIp": null,
+  "LastGameServerPort": 0
+}

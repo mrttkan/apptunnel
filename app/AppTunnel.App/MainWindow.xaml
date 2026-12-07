@@ -1,4 +1,4 @@
-﻿<Window x:Class="BdoTunnel.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="BDO Tunnel" Height="880" Width="840" MinHeight="700" MinWidth="680" Background="{StaticResource Window}" Foreground="#F7ECEF" WindowStartupLocation="CenterScreen" ResizeMode="CanResize" Icon="Assets/app.ico">
+﻿<Window x:Class="AppTunnel.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="AppTunnel" Height="880" Width="840" MinHeight="700" MinWidth="680" Background="{StaticResource Window}" Foreground="#F7ECEF" WindowStartupLocation="CenterScreen" ResizeMode="CanResize" Icon="Assets/app.ico">
   <Window.Resources>
     <SolidColorBrush x:Key="Card" Color="#D9240E15"/>
     <SolidColorBrush x:Key="CardStrong" Color="#E62E121B"/>
@@ -13,7 +13,7 @@
     </LinearGradientBrush>
   </Window.Resources>
   <Grid>
-    <!-- Arka plan: derinliğe uzanan tünel kemerleri ve TR → Frankfurt rotası -->
+    <!-- Arka plan: derinliğe uzanan tünel kemerleri ve istemci → sunucu rotası -->
     <Viewbox Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
       <Canvas Width="840" Height="880">
         <Path Data="M40,880 V470 A380,380 0 0 1 800,470 V880" Stroke="#E05A7E" StrokeThickness="6" Opacity="0.16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -43,8 +43,8 @@
         </StackPanel>
         <Image Source="Assets/app.ico" Width="46" Height="46" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
         <StackPanel>
-          <TextBlock Text="BDO TUNNEL" FontSize="24" FontWeight="Bold" Foreground="#F7ECEF"/>
-          <TextBlock Text="Black Desert için Frankfurt tüneli" Style="{StaticResource SmallMuted}" FontSize="12"/>
+          <TextBlock Text="APPTUNNEL" FontSize="24" FontWeight="Bold" Foreground="#F7ECEF"/>
+          <TextBlock Text="Seçtiğin uygulamalar için kendi WireGuard tünelin" Style="{StaticResource SmallMuted}" FontSize="12"/>
           <TextBlock x:Name="ProfileIdentity" Text="Profil: eklenmedi" Style="{StaticResource SmallMuted}"/>
         </StackPanel>
       </DockPanel>
@@ -58,16 +58,16 @@
           </Ellipse>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock x:Name="TunnelState" Text="BAĞLI DEĞİL" FontSize="22" FontWeight="Bold"/>
-            <TextBlock x:Name="TunnelSubText" Text="Oyunu açmadan önce BAĞLAN'a basın." Style="{StaticResource SmallMuted}" FontSize="12" Margin="0,2,0,0"/>
+            <TextBlock x:Name="TunnelSubText" Text="Uygulamayı başlatmadan önce BAĞLAN'a basın." Style="{StaticResource SmallMuted}" FontSize="12" Margin="0,2,0,0"/>
             <TextBlock x:Name="HandshakeText" Text="Sunucu bağlantısı: —" Style="{StaticResource SmallMuted}" Margin="0,4,0,0"/>
             <TextBlock x:Name="OptimizationState" Text="Gecikme düzeltmesi açık" Foreground="#5BD69A" FontSize="10.5"/>
           </StackPanel>
           <!-- Dijital sunucu ekranı: siyah zemin, yeşil LED yazı -->
-          <Border Grid.Column="2" Background="#000000" BorderBrush="#1F6B3E" BorderThickness="2" CornerRadius="8" Padding="12,6" Margin="10,0,12,0" MinWidth="190" MaxWidth="240" VerticalAlignment="Center" ToolTip="Oyunun şu an bağlı olduğu sunucu (kanal)">
+          <Border Grid.Column="2" Background="#000000" BorderBrush="#1F6B3E" BorderThickness="2" CornerRadius="8" Padding="12,6" Margin="10,0,12,0" MinWidth="190" MaxWidth="240" VerticalAlignment="Center" ToolTip="İzlenen uygulamanın bağlantı durumu">
             <Grid>
               <StackPanel>
                 <TextBlock Text="SUNUCU" FontFamily="Consolas" FontSize="10" Foreground="#2FAE5F"/>
-                <TextBlock x:Name="ChannelLedText" Text="OYUN KAPALI" FontFamily="Consolas" FontSize="19" FontWeight="Bold" Foreground="#39FF7A" TextWrapping="Wrap">
+                <TextBlock x:Name="ChannelLedText" Text="UYGULAMA KAPALI" FontFamily="Consolas" FontSize="19" FontWeight="Bold" Foreground="#39FF7A" TextWrapping="Wrap">
                   <TextBlock.Effect><DropShadowEffect Color="#39FF7A" BlurRadius="10" ShadowDepth="0" Opacity="0.85"/></TextBlock.Effect>
                 </TextBlock>
                 <TextBlock x:Name="ChannelLedSub" Text="--- . --- . --- . ---" FontFamily="Consolas" FontSize="10.5" Foreground="#2FAE5F"/>
@@ -81,7 +81,7 @@
 
       <!-- Uyarılar -->
       <StackPanel Grid.Row="2">
-        <TextBlock x:Name="FirstRunHint" Text="İpucu: Önce BAĞLAN'a basın, sonra oyunu açın. Kanal ve Solare geçişlerinde sunucular zaten tünelde olduğu için bağlantı kopmaz." Foreground="#E7B7C4" FontSize="11" TextWrapping="Wrap" Margin="4,0,4,10"/>
+        <TextBlock x:Name="FirstRunHint" Text="İpucu: Önce BAĞLAN'a basın, sonra izlemek istediğin uygulamayı açın. Seçtiğin ağlar tünel hazır olduğunda kullanılır." Foreground="#E7B7C4" FontSize="11" TextWrapping="Wrap" Margin="4,0,4,10"/>
         <Border x:Name="WireGuardBanner" Visibility="Collapsed" Background="#66B35A00" CornerRadius="8" Padding="10" Margin="0,0,0,10">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Yeniden denetle" Click="RecheckWireGuard_Click"/>
@@ -96,7 +96,7 @@
       <UniformGrid Grid.Row="3" Columns="4" Rows="1" Margin="0,0,0,10">
         <Border Background="{StaticResource Card}" CornerRadius="10" Padding="11" Margin="0,0,5,0">
           <StackPanel>
-            <TextBlock Text="OYUN PİNGİ" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="UYGULAMA PİNGİ" Style="{StaticResource CardTitle}"/>
             <TextBlock x:Name="GamePing" Text="— ms" Style="{StaticResource BigValue}"/>
             <TextBlock x:Name="GameDetails" Text="Ort. — · Kayıp —" Style="{StaticResource SmallMuted}"/>
           </StackPanel>
@@ -105,12 +105,12 @@
           <StackPanel>
             <TextBlock Text="KANAL" Style="{StaticResource CardTitle}"/>
             <TextBlock x:Name="ChannelText" Text="—" Style="{StaticResource BigValue}" FontSize="17" TextWrapping="Wrap" LineHeight="19"/>
-            <TextBlock x:Name="ChannelSub" Text="Oyun açık değil" Style="{StaticResource SmallMuted}"/>
+            <TextBlock x:Name="ChannelSub" Text="İzlenen uygulama çalışmıyor" Style="{StaticResource SmallMuted}"/>
           </StackPanel>
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Padding="11" Margin="5,0">
           <StackPanel>
-            <TextBlock Text="FRANKFURT SUNUCU" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="WIREGUARD SUNUCUSU" Style="{StaticResource CardTitle}"/>
             <TextBlock x:Name="VmPing" Text="— ms" Style="{StaticResource BigValue}"/>
             <TextBlock x:Name="VmDetails" Text="Ort. — · Kayıp —" Style="{StaticResource SmallMuted}"/>
           </StackPanel>
@@ -120,7 +120,7 @@
             <TextBlock Text="TRAFİK" Style="{StaticResource CardTitle}"/>
             <TextBlock x:Name="Traffic" Text="↓ 0 · ↑ 0" Style="{StaticResource BigValue}" FontSize="15" Margin="0,6,0,2"/>
             <TextBlock x:Name="RateText" Text="↓ 0 B/sn · ↑ 0 B/sn" Style="{StaticResource SmallMuted}"/>
-            <TextBlock x:Name="GameStatus" Text="Oyun kapalı" Style="{StaticResource SmallMuted}"/>
+            <TextBlock x:Name="GameStatus" Text="İzlenen uygulama kapalı" Style="{StaticResource SmallMuted}"/>
           </StackPanel>
         </Border>
       </UniformGrid>
@@ -144,9 +144,9 @@
         <Border Grid.Column="2" Background="{StaticResource Screen}" BorderBrush="#6A2236" BorderThickness="2" CornerRadius="10">
           <Grid Margin="10,8">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <TextBlock Text="◉ CANLI OYUN BAĞLANTILARI" Style="{StaticResource LedHeader}"/>
+            <TextBlock Text="◉ CANLI UYGULAMA BAĞLANTILARI" Style="{StaticResource LedHeader}"/>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
-              <TextBlock x:Name="LiveRoutesText" FontFamily="Consolas" FontSize="12" Foreground="#FF6B86" TextWrapping="NoWrap" Effect="{StaticResource LedGlow}" Text="OYUN KAPALI"/>
+              <TextBlock x:Name="LiveRoutesText" FontFamily="Consolas" FontSize="12" Foreground="#FF6B86" TextWrapping="NoWrap" Effect="{StaticResource LedGlow}" Text="UYGULAMA KAPALI"/>
             </ScrollViewer>
             <Rectangle Grid.RowSpan="2" Fill="{StaticResource Scanlines}" IsHitTestVisible="False" Opacity="0.5"/>
           </Grid>
@@ -164,7 +164,7 @@
             <TextBlock Text="GECİKME (son ölçümler)" Style="{StaticResource CardTitle}"/>
           </DockPanel>
           <StackPanel DockPanel.Dock="Bottom">
-            <TextBlock x:Name="PingVerdict" Text="Oyun sunucusu henüz görülmedi" FontSize="10.5" Foreground="#E7B7C4"/>
+            <TextBlock x:Name="PingVerdict" Text="Uygulama bağlantısı henüz görülmedi" FontSize="10.5" Foreground="#E7B7C4"/>
             <TextBlock x:Name="PingCompare" Text="" Style="{StaticResource SmallMuted}" FontSize="9.5"/>
           </StackPanel>
           <Canvas x:Name="PingGraph" ClipToBounds="True" Margin="0,4"/>
@@ -179,7 +179,7 @@
             <TextBlock x:Name="ServerCount" Text="Kendi eklediğiniz ağlar" Style="{StaticResource SmallMuted}" FontSize="11" Margin="2,0,2,6"/>
             <ListBox x:Name="ServerListBox" Grid.Row="1"/>
             <WrapPanel Grid.Row="2" Margin="0,6,0,0">
-              <TextBox x:Name="ServerInput" Width="150" Margin="3" ToolTip="Örn. 123.253.173.0/24 (port yazmayın)"/>
+              <TextBox x:Name="ServerInput" Width="150" Margin="3" ToolTip="Örn. 203.0.113.0/24 (port yazmayın)"/>
               <Button Content="Ekle" Click="AddServer_Click"/>
               <Button Content="Seçileni sil" Click="RemoveServer_Click"/>
               <Button Content="Listeyi içe/dışa aktar" Click="ShareServers_Click"/>
@@ -199,13 +199,13 @@
         <TabItem Header="Ayarlar">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="10">
-              <CheckBox x:Name="AutoGameCheck" Content="Oyun açılınca tüneli otomatik bağla, kapanınca kes"/>
-              <TextBlock Text="En iyisi tüneli oyundan önce açmaktır; bu seçenek açıkken oyun başlar başlamaz bağlanır." Style="{StaticResource SmallMuted}" Margin="22,0,0,6"/>
+              <CheckBox x:Name="AutoGameCheck" Content="İzlenen uygulama açılınca tüneli otomatik bağla, kapanınca kes"/>
+              <TextBlock Text="En iyisi tüneli uygulamadan önce açmaktır; bu seçenek açıkken izlenen uygulama başlar başlamaz bağlanır." Style="{StaticResource SmallMuted}" Margin="22,0,0,6"/>
               <CheckBox x:Name="StartupCheck" Content="Windows ile birlikte başlat"/>
               <CheckBox x:Name="TcpAckCheck" Content="Gecikme düzeltmesi (TCP ACK) — önerilir" IsChecked="True"/>
               <TextBlock Text="Tünel arayüzünde Windows'un onay gecikmesini kaldırır. Tünel bağlanırken uygulanır." Style="{StaticResource SmallMuted}" Margin="22,0,0,6"/>
               <CheckBox x:Name="ImmediateCheck" Content="Yeni sunucuları otomatik ekle (güvenli)"/>
-              <TextBlock Text="Listede olmayan yeni bir sunucu görülürse, o sunucuyla açık bağlantı kapanınca tünele eklenir. Oyun bağlantınız asla ortada koparılmaz." Style="{StaticResource SmallMuted}" Margin="22,0,0,6"/>
+              <TextBlock Text="İzlenen uygulamanın yeni ağı görülürse, açık bağlantı kapanınca tünele eklenir. Bağlantı ortada kesilmez." Style="{StaticResource SmallMuted}" Margin="22,0,0,6"/>
               <StackPanel x:Name="FullTunnelPanel">
                 <CheckBox x:Name="FullTunnelCheck" Content="Tam tünel (bütün internet trafiği)" Checked="FullTunnel_Checked" Unchecked="FullTunnel_Unchecked"/>
                 <TextBlock Text="Sadece sorun giderme için. DNS ayarı değişmez." Style="{StaticResource SmallMuted}" Margin="22,0,0,6"/>

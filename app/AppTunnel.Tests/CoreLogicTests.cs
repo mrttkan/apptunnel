@@ -1,6 +1,7 @@
-﻿using BdoTunnel.Core;
+﻿using System.Net;
+using AppTunnel.Core;
 
-namespace BdoTunnel.Tests;
+namespace AppTunnel.Tests;
 
 public class CoreLogicTests
 {
@@ -48,15 +49,15 @@ public class CoreLogicTests
         var original = new AppsDocument
         {
             ManualPrefixes = ["9.9.9.0/24"],
-            LastGameServerIp = "123.253.173.22",
+            LastGameServerIp = "8.8.8.22",
             LastGameServerPort = 8884,
-            Apps = [new WatchedApp("BlackDesert64.exe", "C:\\Games\\BlackDesert64.exe", true,
+            Apps = [new WatchedApp("game.exe", "C:\\Games\\game.exe", true,
                 [new LearnedPrefix("8.8.8.0/24", DateTimeOffset.Parse("2026-01-01T00:00:00Z"), DateTimeOffset.Parse("2026-01-02T00:00:00Z"))])]
         };
         var decoded = AppsDocumentJson.Deserialize(AppsDocumentJson.Serialize(original));
         Assert.Equal(original.ManualPrefixes, decoded.ManualPrefixes);
-        Assert.Equal("BlackDesert64.exe", decoded.Apps[0].ExeName);
-        Assert.Equal("C:\\Games\\BlackDesert64.exe", decoded.Apps[0].FullPath);
+        Assert.Equal("game.exe", decoded.Apps[0].ExeName);
+        Assert.Equal("C:\\Games\\game.exe", decoded.Apps[0].FullPath);
         Assert.Equal(original.Apps[0].Prefixes[0], decoded.Apps[0].Prefixes[0]);
         Assert.Equal(original.LastGameServerIp, decoded.LastGameServerIp);
         Assert.Equal(original.LastGameServerPort, decoded.LastGameServerPort);
@@ -65,9 +66,9 @@ public class CoreLogicTests
     [Fact]
     public void Apps_document_migrates_legacy_servers_to_manual_prefixes()
     {
-        var migrated = AppsDocumentJson.MigrateLegacy("# old list\n8.8.8.8\n9.9.9.0/24\n", []);
+        var migrated = AppsDocumentJson.MigrateLegacy("# old list\n8.8.8.8\n9.9.9.0/24\n", [new WatchedApp("game.exe", null, true, [])]);
         Assert.Equal(new[] { "8.8.8.8/32", "9.9.9.0/24" }, migrated.ManualPrefixes);
-        Assert.Contains(migrated.Apps, app => app.ExeName == "BlackDesert64.exe");
+        Assert.Contains(migrated.Apps, app => app.ExeName == "game.exe");
     }
 
     [Fact]
@@ -104,12 +105,23 @@ public class CoreLogicTests
             Apps = [new WatchedApp("game.exe", null, true, [new LearnedPrefix("8.8.8.0/24", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch), new LearnedPrefix("4.4.4.0/24", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch)]),
                     new WatchedApp("off.exe", null, false, [new LearnedPrefix("5.5.5.0/24", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch)])]
         };
-        var expected = BdoServers.BuiltIn.Select(server => server.Prefix)
-            .Concat(["1.1.1.1/32", "4.4.4.0/24", "8.8.8.0/24"])
-            .OrderBy(prefix => prefix, StringComparer.Ordinal);
-        Assert.Equal(expected, AppRoutes.BuildUnion(document));
+        Assert.Equal(new[] { "1.1.1.1/32", "4.4.4.0/24", "8.8.8.0/24" }, AppRoutes.BuildUnion(document));
     }
 
+    [Fact]
+    public void Route_union_has_no_built_in_networks()
+        => Assert.Empty(AppRoutes.BuildUnion(new AppsDocument()));
+
+    [Fact]
+    public void Route_union_never_routes_the_wireguard_endpoint_into_the_tunnel()
+    {
+        var document = new AppsDocument { ManualPrefixes = ["198.51.100.0/24", "8.8.8.0/24", "198.51.100.42/32"] };
+        Assert.Equal(new[] { "8.8.8.0/24" }, AppRoutes.BuildUnion(document, "198.51.100.42"));
+    }
+
+    [Fact]
+    public void Legacy_migration_does_not_add_a_default_app()
+        => Assert.Empty(AppsDocumentJson.MigrateLegacy("", []).Apps);
     [Theory]
     [InlineData(8, true, RouteDisposition.Tunnel)]
     [InlineData(3, false, RouteDisposition.Direct)]
@@ -127,7 +139,7 @@ public class CoreLogicTests
     [Fact]
     public void Profile_normalization_forces_split_tunnel_and_strips_dns()
     {
-        var profile = WireGuardProfile.Normalize("[Interface]\nPrivateKey = key\nAddress = 10.66.66.2/32\nDNS = 1.1.1.1\nTable = auto\n\n[Peer]\nPublicKey = server\nAllowedIPs = 10.66.66.0/24\nEndpoint = 92.5.137.228:51820\n");
+        var profile = WireGuardProfile.Normalize("[Interface]\nPrivateKey = key\nAddress = 10.66.66.2/32\nDNS = 1.1.1.1\nTable = auto\n\n[Peer]\nPublicKey = server\nAllowedIPs = 10.66.66.0/24\nEndpoint = 198.51.100.42:51820\n");
         Assert.Contains("Table = off", profile);
         Assert.Contains("AllowedIPs = 0.0.0.0/0", profile);
         Assert.DoesNotContain("DNS", profile, StringComparison.OrdinalIgnoreCase);
@@ -156,16 +168,16 @@ public class CoreLogicTests
     }
 
     [Fact]
-    public void Learning_widens_public_ip_deduplicates_and_filters_private_and_endpoint()
+    public void Learning_widens_public_ip_deduplicates_and_filters_private_addresses()
     {
-        var result = ServerPrefix.FromLearnedAddresses(new[] { "8.8.8.17", "8.8.8.99", "10.1.2.3", "92.5.137.228", "127.0.0.1" }, 24);
+        var result = ServerPrefix.FromLearnedAddresses(new[] { "8.8.8.17", "8.8.8.99", "10.1.2.3", "127.0.0.1" }, 24);
         Assert.Equal(new[] { "8.8.8.0/24" }, result);
     }
 
     [Fact]
     public void Wg_dump_parses_peer_counters_and_handshake()
     {
-        const string dump = "private\t51820\t0\nserverkey\tpsk\t92.5.137.228:51820\t0.0.0.0/0\t1710000000\t2048\t4096\t25\n";
+        const string dump = "private\t51820\t0\nserverkey\tpsk\t198.51.100.42:51820\t0.0.0.0/0\t1710000000\t2048\t4096\t25\n";
         var peer = WireGuardDump.Parse(dump).Single();
         Assert.Equal("serverkey", peer.PublicKey);
         Assert.Equal(1710000000, peer.LatestHandshakeUnix);
@@ -185,10 +197,10 @@ public class CoreLogicTests
     [Fact]
     public void Game_ping_target_prefers_live_non_web_connection_then_persisted_endpoint()
     {
-        var live = GamePingLogic.SelectTarget([("123.253.173.10", 443), ("123.253.173.11", 8884)], new GameEndpoint("123.253.173.12", 8885));
-        Assert.Equal(new GameEndpoint("123.253.173.11", 8884), live);
-        Assert.Equal(new GameEndpoint("123.253.173.12", 8885), GamePingLogic.SelectTarget([("123.253.173.10", 443)], new GameEndpoint("123.253.173.12", 8885)));
-        Assert.Null(GamePingLogic.SelectTarget([("123.253.173.10", 443)], null));
+        var live = GamePingLogic.SelectTarget([("8.8.8.10", 443), ("8.8.8.11", 8884)], new GameEndpoint("8.8.8.12", 8885));
+        Assert.Equal(new GameEndpoint("8.8.8.11", 8884), live);
+        Assert.Equal(new GameEndpoint("8.8.8.12", 8885), GamePingLogic.SelectTarget([("8.8.8.10", 443)], new GameEndpoint("8.8.8.12", 8885)));
+        Assert.Null(GamePingLogic.SelectTarget([("8.8.8.10", 443)], null));
     }
 
     [Fact]
@@ -206,6 +218,60 @@ public class CoreLogicTests
         => Assert.Equal(expected, ConnectionPath.IsTunnel(local, tunnel));
 
     [Fact]
+    public void Example_app_list_parses_and_contains_only_valid_prefixes()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "AppTunnel.sln"))) root = Path.GetDirectoryName(root);
+        Assert.NotNull(root);
+        var document = AppsDocumentJson.Deserialize(File.ReadAllText(Path.Combine(root!, "examples", "apps", "black-desert.json")));
+        Assert.Contains(document.Apps, app => app.ExeName == "Black" + "Desert64.exe");
+        Assert.NotEmpty(document.ManualPrefixes);
+    }
+    [Fact]
+    public void Resolved_hostname_endpoint_is_available_for_route_filtering()
+    {
+        const string profile = "[Peer]\nEndpoint = vpn.example.com:51820\n";
+        Assert.Equal("203.0.113.7", WireGuardProfile.GetEndpointIp(profile, "203.0.113.7"));
+        Assert.Null(WireGuardProfile.GetEndpointIp(profile));
+    }
+    [Theory]
+    [InlineData("[Peer]\nEndpoint = vpn.example.com:51820\n", "vpn.example.com")]
+    [InlineData("[Peer]\nEndpoint = 198.51.100.42:51820\n", "198.51.100.42")]
+    [InlineData("[Peer]\nPublicKey = x\n", null)]
+    public void Endpoint_name_is_read_from_profile(string profile, string? expected)
+        => Assert.Equal(expected, WireGuardProfile.GetEndpointName(profile));
+
+    [Fact]
+    public async Task Tunnel_coordinator_resolves_hostname_endpoint()
+    {
+        var events = new List<string>();
+        var profilePath = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(profilePath, "[Peer]\nEndpoint = vpn.example.com:51820\n");
+            var coordinator = new TunnelCoordinator(new FakeTunnel(events), new FakeRoutes(events), new FakeProfiles(profilePath),
+                (host, _) => Task.FromResult(new[] { IPAddress.Parse("203.0.113.7") }));
+            await coordinator.StartAsync(CancellationToken.None);
+            Assert.Equal(new[] { "install", "bypass:203.0.113.7" }, events);
+        }
+        finally { File.Delete(profilePath); }
+    }
+
+    [Fact]
+    public async Task Tunnel_coordinator_refuses_profile_without_endpoint_before_installing()
+    {
+        var events = new List<string>();
+        var profilePath = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(profilePath, "[Peer]\nPublicKey = x\n");
+            var coordinator = new TunnelCoordinator(new FakeTunnel(events), new FakeRoutes(events), new FakeProfiles(profilePath));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.StartAsync(CancellationToken.None));
+            Assert.Empty(events);
+        }
+        finally { File.Delete(profilePath); }
+    }
+    [Fact]
     public async Task Tunnel_coordinator_installs_bypass_and_cleans_routes_before_service()
     {
         var events = new List<string>();
@@ -216,7 +282,7 @@ public class CoreLogicTests
             var coordinator = new TunnelCoordinator(new FakeTunnel(events), new FakeRoutes(events), new FakeProfiles(profilePath));
             await coordinator.StartAsync(CancellationToken.None);
             await coordinator.StopAsync(CancellationToken.None);
-            Assert.Equal(new[] { "install", "bypass:198.51.100.42", "remove-routes", "uninstall:BdoTunnel" }, events);
+            Assert.Equal(new[] { "install", "bypass:198.51.100.42", "remove-routes", "uninstall:AppTunnel" }, events);
         }
         finally
         {

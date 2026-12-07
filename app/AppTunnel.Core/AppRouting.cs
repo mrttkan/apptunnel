@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace BdoTunnel.Core;
+namespace AppTunnel.Core;
 
 public sealed record LearnedPrefix(string Prefix, DateTimeOffset FirstSeen, DateTimeOffset LastSeen);
 public sealed record WatchedApp(string ExeName, string? FullPath, bool Enabled, IReadOnlyList<LearnedPrefix> Prefixes);
@@ -29,12 +29,8 @@ public static class AppsDocumentJson
         return Normalize(document);
     }
 
-    public static AppsDocument MigrateLegacy(string serversText, IEnumerable<WatchedApp> apps)
-    {
-        var watchedApps = apps.ToList();
-        if (watchedApps.Count == 0) watchedApps.Add(new WatchedApp("BlackDesert64.exe", null, true, []));
-        return Normalize(new AppsDocument { Apps = watchedApps, ManualPrefixes = ServerList.ParseValidEntries(serversText).ToList() });
-    }
+    public static AppsDocument MigrateLegacy(string serversText, IEnumerable<WatchedApp> apps) =>
+        Normalize(new AppsDocument { Apps = apps.ToList(), ManualPrefixes = ServerList.ParseValidEntries(serversText).ToList() });
 
     private static AppsDocument Normalize(AppsDocument document)
     {
@@ -57,79 +53,37 @@ public static class AppsDocumentJson
         return new AppsDocument { Apps = normalized, ManualPrefixes = ServerList.ParseValidEntries(string.Join(Environment.NewLine, document.ManualPrefixes)).ToList(), LastGameServerIp = document.LastGameServerIp, LastGameServerPort = document.LastGameServerPort };
     }
     private static LearnedPrefix? NormalizeLearned(LearnedPrefix prefix) =>
-        ServerPrefix.TryNormalize(prefix.Prefix, out var normalized) && normalized != "92.5.137.228/32"
-            ? prefix with { Prefix = normalized }
-            : null;
+        ServerPrefix.TryNormalize(prefix.Prefix, out var normalized) ? prefix with { Prefix = normalized } : null;
 }
 
 public static class AppRoutes
 {
     public static IReadOnlyList<string> FullTunnelPrefixes { get; } = ["0.0.0.0/1", "128.0.0.0/1"];
 
-    public static IReadOnlyList<string> BuildRoutes(AppsDocument document, bool fullTunnel) =>
-        fullTunnel ? FullTunnelPrefixes : BuildUnion(document);
+    public static IReadOnlyList<string> BuildRoutes(AppsDocument document, bool fullTunnel, string? endpointIp = null) =>
+        fullTunnel ? FullTunnelPrefixes : BuildUnion(document, endpointIp);
 
-    public static IReadOnlyList<string> BuildUnion(AppsDocument document)
+    /// <summary>
+    /// Manual prefixes plus the learned prefixes of enabled apps. A prefix that contains the WireGuard
+    /// endpoint is skipped: routing the endpoint into its own tunnel would cut the tunnel.
+    /// </summary>
+    public static IReadOnlyList<string> BuildUnion(AppsDocument document, string? endpointIp = null)
     {
         var prefixes = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var (prefix, _) in BdoServers.BuiltIn) prefixes.Add(prefix);
-        foreach (var prefix in document.ManualPrefixes) if (ServerPrefix.TryNormalize(prefix, out var value) && value != "92.5.137.228/32") prefixes.Add(value);
+        void Add(string candidate)
+        {
+            if (!ServerPrefix.TryNormalize(candidate, out var value)) return;
+            if (endpointIp is not null && RoutePlanner.Contains(value, endpointIp)) return;
+            prefixes.Add(value);
+        }
+        foreach (var prefix in document.ManualPrefixes) Add(prefix);
         foreach (var app in document.Apps.Where(app => app.Enabled))
-            foreach (var prefix in app.Prefixes)
-                if (ServerPrefix.TryNormalize(prefix.Prefix, out var value) && value != "92.5.137.228/32") prefixes.Add(value);
+            foreach (var prefix in app.Prefixes) Add(prefix.Prefix);
         return prefixes.ToArray();
     }
 
     public static RouteDisposition Classify(int bestRouteInterfaceIndex, int tunnelInterfaceIndex) =>
         bestRouteInterfaceIndex == tunnelInterfaceIndex ? RouteDisposition.Tunnel : RouteDisposition.Direct;
-}
-
-/// <summary>
-/// Oyun içinde gözlenen BDO TR/MENA sunucu ağları. Tünel açılır açılmaz baştan yönlendirilir;
-/// böylece oyun sırasında rota eklenip silinmez ve kanal geçişlerinde bağlantı kopmaz.
-/// </summary>
-public static class BdoServers
-{
-    public static IReadOnlyList<(string Prefix, string Label)> BuiltIn { get; } =
-    [
-        ("123.253.173.0/24", "Oyun / kanallar / Solare"),
-        ("45.223.26.0/24", "Oyun servisi"),
-        ("103.97.48.0/24", "Oyun servisi"),
-        ("54.150.104.0/24", "Oyun servisi"),
-        ("13.115.152.0/24", "Oyun servisi"),
-        ("104.237.62.0/24", "Oyun servisi"),
-        ("23.215.2.0/24", "İçerik (CDN)"),
-        ("2.17.251.0/24", "İçerik (CDN)"),
-        ("23.73.2.0/24", "İçerik (CDN)"),
-    ];
-
-    private static readonly Dictionary<string, string> Channels = new(StringComparer.Ordinal)
-    {
-        ["123.253.173.131:8889"] = "Calpheon 2",
-        ["123.253.173.132:8889"] = "Calpheon 1",
-        ["123.253.173.137:8889"] = "Serendia 2",
-        ["123.253.173.138:8889"] = "Balenos 2",
-        ["123.253.173.139:8889"] = "Odyllita 1",
-        ["123.253.173.145:8889"] = "Arsha: Anonymous",
-        ["123.253.173.147:8889"] = "Balenos 1",
-        ["123.253.173.149:8889"] = "Serendia 1",
-        ["123.253.173.140:8889"] = "Marni 1",
-        ["123.253.173.142:8889"] = "Valencia 1",
-        ["123.253.173.143:8889"] = "Arsha",
-        ["123.253.173.148:8889"] = "Ulukita 1",
-        ["123.253.173.150:8889"] = "Mediah 1",
-        ["123.253.173.151:8889"] = "Edania 1",
-        ["123.253.173.134:8889"] = "Marni 2 / Solare",
-        ["123.253.173.128:8888"] = "Giriş sunucusu",
-        ["123.253.173.134:8885"] = "Ortak servis",
-        ["123.253.173.129:8884"] = "Ortak servis",
-    };
-
-    public static string? ChannelName(string ip, int port) => Channels.TryGetValue($"{ip}:{port}", out var name) ? name : null;
-
-    public static string? LabelFor(string prefix) => BuiltIn.FirstOrDefault(item => item.Prefix == prefix).Label;
-
-    public static bool IsBuiltIn(string prefix) => BuiltIn.Any(item => item.Prefix == prefix);
 }
 
 /// <summary>Fark tabanlı rota planı: var olan rotaya dokunmaz, yalnızca eksikleri ekler, fazlaları kaldırır.</summary>
@@ -144,7 +98,7 @@ public static class RoutePlanner
     }
 
     /// <summary>
-    /// Yeni öğrenilen bir ağ, o ağa açık bir oyun bağlantısı varken yönlendirilirse o bağlantı kopar.
+    /// Yeni öğrenilen bir ağ, o ağa açık bir uygulama bağlantısı varken yönlendirilirse o bağlantı kopar.
     /// Bu yüzden canlı bağlantısı olan yeni ağlar bekletilir ve bağlantı kapanınca eklenir.
     /// </summary>
     public static IReadOnlyList<string> SafeToAdd(IEnumerable<string> missing, IEnumerable<string> liveRemoteIps)
