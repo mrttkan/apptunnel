@@ -1,6 +1,7 @@
 """Local relay smoke test; uses an injected destination resolver."""
 import asyncio
 import importlib.util
+import os
 import pathlib
 import sys
 import unittest
@@ -8,8 +9,8 @@ import unittest
 
 class ProxyQuickAckTests(unittest.IsolatedAsyncioTestCase):
     async def test_pump_rearms_quickack_on_socket_it_just_read(self):
-        source = pathlib.Path(__file__).with_name("bdo-tcp-proxy.py")
-        spec = importlib.util.spec_from_file_location("bdo_proxy_quickack", source)
+        source = pathlib.Path(__file__).with_name("apptunnel-tcp-proxy.py")
+        spec = importlib.util.spec_from_file_location("apptunnel_proxy_quickack", source)
         proxy = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(proxy)
 
@@ -45,8 +46,8 @@ class ProxyQuickAckTests(unittest.IsolatedAsyncioTestCase):
 @unittest.skipIf(sys.platform == "win32", "Linux socket relay test")
 class ProxyRelayTests(unittest.IsolatedAsyncioTestCase):
     async def test_relay_and_half_close(self):
-        source = pathlib.Path(__file__).with_name("bdo-tcp-proxy.py")
-        spec = importlib.util.spec_from_file_location("bdo_proxy", source)
+        source = pathlib.Path(__file__).with_name("apptunnel-tcp-proxy.py")
+        spec = importlib.util.spec_from_file_location("apptunnel_proxy", source)
         proxy = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(proxy)
         received = bytearray()
@@ -79,8 +80,8 @@ class ProxyRelayTests(unittest.IsolatedAsyncioTestCase):
             await relay_server.wait_closed(); await upstream.wait_closed()
 
     async def _run(self, upstream_handler, client_action, **overrides):
-        source = pathlib.Path(__file__).with_name("bdo-tcp-proxy.py")
-        spec = importlib.util.spec_from_file_location("bdo_proxy_x", source)
+        source = pathlib.Path(__file__).with_name("apptunnel-tcp-proxy.py")
+        spec = importlib.util.spec_from_file_location("apptunnel_proxy_x", source)
         proxy = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(proxy)
         for key, value in overrides.items():
@@ -150,14 +151,27 @@ class ProxyRelayTests(unittest.IsolatedAsyncioTestCase):
 
 class DestinationPolicyTests(unittest.TestCase):
     def test_mail_submission_ports_are_refused(self):
-        source = pathlib.Path(__file__).with_name("bdo-tcp-proxy.py")
-        spec = importlib.util.spec_from_file_location("bdo_proxy_policy", source)
+        source = pathlib.Path(__file__).with_name("apptunnel-tcp-proxy.py")
+        spec = importlib.util.spec_from_file_location("apptunnel_proxy_policy", source)
         proxy = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(proxy)
         for port in (25, 465, 587):
             self.assertFalse(proxy.allowed_destination("8.8.8.8", port))
         self.assertTrue(proxy.allowed_destination("8.8.8.8", 443))
         self.assertFalse(proxy.allowed_destination("10.0.0.5", 443))
+
+
+class ListenAddressTests(unittest.TestCase):
+    def test_listen_host_comes_from_environment(self):
+        source = pathlib.Path(__file__).with_name("apptunnel-tcp-proxy.py")
+        os.environ["APPTUNNEL_PROXY_HOST"] = "10.77.0.1"
+        try:
+            spec = importlib.util.spec_from_file_location("apptunnel_proxy_env", source)
+            proxy = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(proxy)
+            self.assertEqual(proxy.LISTEN_HOST, "10.77.0.1")
+        finally:
+            del os.environ["APPTUNNEL_PROXY_HOST"]
 
 if __name__ == "__main__":
     unittest.main()
