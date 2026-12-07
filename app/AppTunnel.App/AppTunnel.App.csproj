@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>BdoTunnel</AssemblyName>
+    <AssemblyName>AppTunnel</AssemblyName>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>None</DebugType>
@@ -20,7 +20,7 @@
     <IntermediateOutputPath>obj\DryRun\</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\BdoTunnel.Core\BdoTunnel.Core.csproj" />
+    <ProjectReference Include="..\AppTunnel.Core\AppTunnel.Core.csproj" />
     <Resource Include="Assets\app.ico" />
     <Content Include="..\..\servers.txt" Link="servers.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

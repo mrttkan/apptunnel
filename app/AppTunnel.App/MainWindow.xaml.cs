@@ -8,11 +8,11 @@ using System.Windows.Interop;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using System.Windows.Media.Imaging;
-using BdoTunnel.Core;
+using AppTunnel.Core;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
-namespace BdoTunnel.App;
+namespace AppTunnel.App;
 
 public partial class MainWindow : Window
 {
@@ -63,22 +63,20 @@ public partial class MainWindow : Window
     {
         services.Apps.Apps =
         [
-            new WatchedApp("BlackDesert64.exe", @"C:\Games\Pearl Abyss\Black Desert Online\bin64\BlackDesert64.exe", true,
-                Enumerable.Range(1, 9).Select(i => new LearnedPrefix($"123.253.17{i}.0/24", DateTimeOffset.UtcNow.AddDays(-i), DateTimeOffset.UtcNow.AddMinutes(-i * 7))).ToArray()),
-            new WatchedApp("BDO Regional Launcher Helper.exe", @"C:\Program Files (x86)\Pearl Abyss\Black Desert Online\Launcher\Regional\BDO Regional Launcher Helper.exe", true, [])
+            new WatchedApp("Discord.exe", @"C:\Users\Demo\AppData\Local\Discord\app\Discord.exe", true, [])
         ];
-        services.KnownServers = Enumerable.Range(1, 9).Select(i => $"123.253.{170 + i}.0/24").ToList();
+        services.KnownServers = ["8.8.8.0/24", "1.1.1.0/24"];
         SetConnectedUi(true);
         HandshakeText.Text = "Sunucu bağlantısı: sağlıklı · son el sıkışma 12 sn önce";
-        LiveRoutesText.Text = "● TÜNEL     123.253.173.129:8884   Ortak servis\n● TÜNEL     123.253.173.132:8889   Calpheon 1\n● TÜNEL     123.253.173.134:8885   Ortak servis\n● TÜNEL     103.97.48.211:443      Servis\n● TÜNEL     45.223.26.30:443       Servis";
-        ChannelText.Text = "Calpheon 1"; ChannelSub.Text = "123.253.173.132:8889";
-        ChannelLedText.Text = "CALPHEON 1"; ChannelLedSub.Text = "123.253.173.132:8889";
+        LiveRoutesText.Text = "● TÜNEL     8.8.8.8:443       Servis\n● TÜNEL     1.1.1.1:443       Servis";
+        ChannelText.Text = "Discord"; ChannelSub.Text = "8.8.8.8:443";
+        ChannelLedText.Text = "DISCORD"; ChannelLedSub.Text = "8.8.8.8:443";
         VmPing.Text = "35 ms"; VmDetails.Text = "Ort. 36 · Jit. 1 · Kayıp %0";
         GamePing.Text = "38 ms"; GameDetails.Text = "Ort. 39 · Jit. 2 · Kayıp %0";
         PingCompare.Text = "Doğrudan 48/50 ms (jit 4, kayıp %0) · Tünel 38/39 ms (jit 2, kayıp %0)";
         PingVerdict.Text = "Tünel 11 ms daha hızlı";
         Traffic.Text = "↓ 110 MB · ↑ 22 MB"; RateText.Text = "↓ 8,2 KB/sn · ↑ 1,9 KB/sn";
-        GameStatus.Text = "Oyun açık · 8 ağ tünelde";
+        GameStatus.Text = "Uygulama açık · 2 ağ tünelde";
         StatusText.Text = "Örnek görünüm (demo verisi).";
         RefreshServerList(); RefreshAppsList(); DrawGraph();
         for (var i = 0; i < 35; i++) { AddSample(gameSamples, 110 + (i * 17 % 70)); AddSample(directGameSamples, 150 + (i * 23 % 90)); }
@@ -106,7 +104,7 @@ public partial class MainWindow : Window
             FirstRunHint.Visibility = state.State == "missing" ? Visibility.Collapsed : Visibility.Visible;
             StatusText.Text = state.State == "error"
                 ? "Hata: Sunucuya ulaşılamıyor (UDP 51820). Tünel başlatılamadı; son çalışan ayarlar korundu. Lütfen internet bağlantısını ve WireGuard uç noktasını denetleyip yeniden deneyin."
-                : "Yeni bağlantı öğrenildi; sunucu rotası tünel arayüzüne eklendi ve oyun bağlantısı kısa süre içinde yenilenebilir. Durum yerel ayarlara kaydedildi.";
+                : "Yeni bağlantı öğrenildi; sunucu rotası tünel arayüzüne eklendi ve uygulama bağlantısı kısa süre içinde yenilenebilir. Durum yerel ayarlara kaydedildi.";
             await Dispatcher.InvokeAsync(() => { UpdateLayout(); DrawGraph(); UpdateLayout(); }, DispatcherPriority.Render);
             foreach (var scale in new[] { 1.0, 1.5 })
             {
@@ -157,13 +155,13 @@ public partial class MainWindow : Window
     private void SetConnectedUi(bool connected)
     {
         TunnelState.Text = connected ? "TÜNELDE" : "BAĞLI DEĞİL";
-        TunnelSubText.Text = connected ? "BDO sunucuları Frankfurt üzerinden yönlendiriliyor." : "Oyunu açmadan önce BAĞLAN'a basın.";
+        TunnelSubText.Text = connected ? "Uygulama ağları tünele yönlendiriliyor." : "Uygulamayı açmadan önce BAĞLAN'a bas.";
         TunnelToggle.Content = connected ? "BAĞLANTIYI KES" : "BAĞLAN";
         TunnelToggle.FontSize = connected ? 15 : 18;
         var color = connected ? Color.FromRgb(0x5B, 0xD6, 0x9A) : Color.FromRgb(0xFF, 0x5C, 0x7A);
         StatusDot.Fill = new SolidColorBrush(color);
         if (StatusDot.Effect is System.Windows.Media.Effects.DropShadowEffect glow) glow.Color = color;
-        tray.Text = connected ? "BDO Tunnel · Tünelde" : "BDO Tunnel · Bağlı değil";
+        tray.Text = connected ? "AppTunnel · Tünelde" : "AppTunnel · Bağlı değil";
     }
 
     private void LoadSettingsToUi()
@@ -193,7 +191,7 @@ public partial class MainWindow : Window
         menu.Items.Add("Aç / Kapat", null, async (_, _) => await ToggleFromTrayAsync());
         menu.Items.Add("Göster", null, (_, _) => { Show(); WindowState = WindowState.Normal; Activate(); });
         menu.Items.Add("Çıkış", null, async (_, _) => await ExitAppAsync());
-        tray.Text = "BDO Tunnel";
+        tray.Text = "AppTunnel";
         tray.Icon = LoadAppIcon();
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -212,12 +210,12 @@ public partial class MainWindow : Window
             gameSamples.Clear();
             await services.ApplyTunnelTcpAckAsync(TcpAckCheck.IsChecked == true, IsWatchedGameRunning(), CancellationToken.None);
             await services.SaveSettingsAsync(CancellationToken.None);
-            StatusText.Text = "2/4 WireGuard hizmeti ve BdoTunnel arayüzü başlatılıyor…";
+            StatusText.Text = "2/4 WireGuard hizmeti ve AppTunnel arayüzü başlatılıyor…";
             await coordinator.StartAsync(CancellationToken.None);
             await services.ApplyTunnelTcpAckAsync(TcpAckCheck.IsChecked == true, IsWatchedGameRunning(), CancellationToken.None, waitForAdapter: true);
             await services.SaveSettingsAsync(CancellationToken.None);
             await services.EnsureVmRouteAsync(CancellationToken.None);
-            StatusText.Text = "3/4 BDO sunucu rotaları ekleniyor…";
+            StatusText.Text = "3/4 Uygulama rotaları ekleniyor…";
             pendingPrefixes.Clear();
             await SyncRoutesAsync(allowRemovals: true, liveIps: LiveGameIps());
             if (!AppServices.DryRun)
@@ -236,10 +234,10 @@ public partial class MainWindow : Window
             SetConnectedUi(true);
             services.Log($"Tünel açıldı; {services.OwnedGameRoutes.Count} sunucu ağı tünelde.");
             StatusText.Text = services.Settings.TcpAckAdapterRestartPending
-                ? "Tünel hazır. TCP ACK ayarı oyun çalıştığı için sonraki tünel başlangıcında uygulanacak."
+                ? "Tünel hazır. TCP ACK ayarı izlenen uygulama çalıştığı için sonraki tünel başlangıcında uygulanacak."
                 : IsWatchedGameRunning()
-                    ? "Tünel hazır. Oyun zaten açıktı: açık bağlantılar koparılmadı, sunucular boşaldıkça tünele geçecek. En iyisi oyunu yeniden başlatmak."
-                    : "Tünel hazır · şimdi oyunu açabilirsiniz.";
+                    ? "Tünel hazır. İzlenen uygulama zaten açıktı: bağlantılar koparılmadı, ağlar boşaldıkça tünele geçecek."
+                    : "Tünel hazır · şimdi uygulamayı açabilirsiniz.";
         }
         catch (Exception ex)
         {
@@ -334,7 +332,7 @@ public partial class MainWindow : Window
         if (choice == MessageBoxResult.Yes)
         {
             var save = new SaveFileDialog { Filter = "Metin dosyası (*.txt)|*.txt", FileName = "servers.txt" };
-            if (save.ShowDialog(this) == true) await File.WriteAllTextAsync(save.FileName, "# Oyun sunuculari" + Environment.NewLine + string.Join(Environment.NewLine, services.KnownServers));
+            if (save.ShowDialog(this) == true) await File.WriteAllTextAsync(save.FileName, "# Uygulama ağları" + Environment.NewLine + string.Join(Environment.NewLine, services.KnownServers));
         }
         else
         {
@@ -393,7 +391,7 @@ public partial class MainWindow : Window
         var runningNames = Process.GetProcesses().Select(process => { using (process) try { return process.ProcessName + ".exe"; } catch { return ""; } }).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var app in services.Apps.Apps)
         {
-            var active = runningNames.Contains(app.ExeName) || App.DemoData && app.ExeName.Equals("BlackDesert64.exe", StringComparison.OrdinalIgnoreCase);
+            var active = runningNames.Contains(app.ExeName) || App.DemoData && app.ExeName.Equals("Discord.exe", StringComparison.OrdinalIgnoreCase);
             var latest = app.Prefixes.Select(prefix => (DateTimeOffset?)prefix.LastSeen).Max();
             var row = new Border { Background = new SolidColorBrush(Color.FromRgb(32, 36, 47)), CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(2, 3, 2, 3) };
             var panel = new DockPanel();
@@ -404,11 +402,11 @@ public partial class MainWindow : Window
             enabled.Checked += async (_, _) => await SetAppEnabledAsync((WatchedApp)enabled.Tag, true);
             enabled.Unchecked += async (_, _) => await SetAppEnabledAsync((WatchedApp)enabled.Tag, false);
             DockPanel.SetDock(enabled, Dock.Right); panel.Children.Add(enabled);
-            var liveCount = App.DemoData ? (app.ExeName.Equals("BlackDesert64.exe", StringComparison.OrdinalIgnoreCase) ? 6 : 0) : watcher.GetDetailedGameConnections([app.ExeName]).Count;
+            var liveCount = App.DemoData ? (app.ExeName.Equals("Discord.exe", StringComparison.OrdinalIgnoreCase) ? 2 : 0) : watcher.GetDetailedGameConnections([app.ExeName]).Count;
             panel.Children.Add(new TextBlock { Text = $"{app.ExeName} · {(active ? "Çalışıyor" : "Kapalı")}\n{app.Prefixes.Count} öğrenilen önek · {liveCount} canlı bağlantı\n{app.FullPath ?? "yol seçilmedi"}\nSon görülme: {(latest.HasValue ? latest.Value.ToLocalTime().ToString("g") : "—")}", TextWrapping = TextWrapping.Wrap });
             row.Child = panel; AppsPanel.Children.Add(row);
         }
-        if (services.Apps.Apps.Count == 0) AppsPanel.Children.Add(new TextBlock { Text = "BlackDesert64.exe dahil izlenecek uygulama ekleyin.", Margin = new Thickness(5), Foreground = Brushes.Gray });
+        if (services.Apps.Apps.Count == 0) AppsPanel.Children.Add(new TextBlock { Text = "İzlemek istediğin uygulamayı ekle: çalışan bir programı seç ya da .exe dosyasını bul.", Margin = new Thickness(5), Foreground = Brushes.Gray });
     }
 
     private async void PickRunningApp_Click(object sender, RoutedEventArgs e)
@@ -530,12 +528,12 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Rotaları fark tabanlı uygular: var olan rotaya asla dokunmaz (eski sürüm hepsini silip yeniden
-    /// ekliyordu ve bu, kanal/Solare geçişlerinde oyun bağlantısını koparıyordu). Canlı oyun bağlantısı
+    /// ekliyordu ve bu, kanal/Solare geçişlerinde uygulama bağlantısını koparıyordu). Canlı uygulama bağlantısı
     /// olan yeni ağlar bekletilir; bağlantı kapanınca eklenir.
     /// </summary>
     private async Task SyncRoutesAsync(bool allowRemovals, IReadOnlyCollection<string> liveIps)
     {
-        var desired = AppRoutes.BuildRoutes(services.Apps, services.Settings.FullTunnel);
+        var desired = AppRoutes.BuildRoutes(services.Apps, services.Settings.FullTunnel, services.EndpointIp);
         var (add, remove) = RoutePlanner.Diff(services.OwnedGameRoutes, desired);
         if (allowRemovals)
             foreach (var prefix in remove) await services.RemoveGameRouteAsync(prefix, CancellationToken.None);
@@ -546,7 +544,7 @@ public partial class MainWindow : Window
             catch (Exception ex) { if (routeFailuresLogged.Add(prefix)) services.Log($"Rota eklenemedi ({prefix}), tekrar denenecek: {ex.Message}"); }
         }
         foreach (var prefix in add.Except(safe))
-            if (pendingPrefixes.Add(prefix)) services.Log($"Yeni sunucu ağı {prefix} bekletiliyor: açık oyun bağlantısı kapanınca tünele eklenecek.");
+            if (pendingPrefixes.Add(prefix)) services.Log($"Yeni sunucu ağı {prefix} bekletiliyor: açık uygulama bağlantısı kapanınca tünele eklenecek.");
     }
 
     private IReadOnlyCollection<string> LiveGameIps() => watcher.GetDetailedGameConnections(services.Settings.ProcessNames).Select(connection => connection.Ip).ToArray();
@@ -617,7 +615,7 @@ public partial class MainWindow : Window
             UpdateChannel(target, gameRunning);
             var directAddress = target is null ? null : services.PhysicalAddressForEndpoint(target.Ip);
             var tunnelAddressForProbe = tunnelOn ? services.TunnelAddress : null;
-            // Her ölçüm oyun sunucusuna gerçek bir TCP bağlantısı açar; sunucuyu yormamak için 30 sn'de bir.
+            // Her ölçüm uygulamanın sunucusuna gerçek bir TCP bağlantısı açar; sunucuyu yormamak için 30 sn'de bir.
             var probeDue = (DateTime.UtcNow - lastGameProbeUtc).TotalSeconds >= 30;
             if (probeDue) lastGameProbeUtc = DateTime.UtcNow;
             (double?, string?) directProbe = !probeDue ? lastDirectProbe : target is { } directTarget && directAddress is not null ? await NetworkProbe.TcpPingDetailedAsync(directTarget.Ip, directTarget.Port, ct, directAddress) : (null, directAddress is null ? "fiziksel ağ adresi bulunamadı" : "hedef yok");
@@ -639,12 +637,12 @@ public partial class MainWindow : Window
             var directStat = PingStatistics.Calculate(directGameSamples.ToArray());
             var tunnelStat = PingStatistics.Calculate(gameSamples.ToArray());
             var mainStat = tunnelOn ? tunnelStat : directStat;
-            GameDetails.Text = target is null ? "Oyun sunucusu bekleniyor" : $"Ort. {mainStat.AverageMs:0} · Jit. {mainStat.JitterMs:0} · Kayıp %{mainStat.LossPercent:0}";
+            GameDetails.Text = target is null ? "Uygulama bağlantısı bekleniyor" : $"Ort. {mainStat.AverageMs:0} · Jit. {mainStat.JitterMs:0} · Kayıp %{mainStat.LossPercent:0}";
             var directReason = directProbe.Item2 ?? "ölçülemedi";
             var tunnelReason = tunnelProbe.Item2 ?? (tunnelOn ? "ölçülemedi" : "tünel kapalı");
             PingCompare.Text = target is null ? "" : $"Doğrudan {FormatPing(directStat, directReason)} · Tünel {FormatPing(tunnelStat, tunnelReason)}";
-            PingVerdict.Text = target is null ? "Oyun sunucusu henüz görülmedi" : GamePingLogic.Verdict(directStat, tunnelStat);
-            GameStatus.Text = $"Oyun {(gameRunning ? "açık" : "kapalı")} · {services.OwnedGameRoutes.Count} ağ tünelde{(pendingPrefixes.Count > 0 ? $" · {pendingPrefixes.Count} bekliyor" : "")}";
+            PingVerdict.Text = target is null ? "Uygulama bağlantısı henüz görülmedi" : GamePingLogic.Verdict(directStat, tunnelStat);
+            GameStatus.Text = $"Uygulama {(gameRunning ? "açık" : "kapalı")} · {services.OwnedGameRoutes.Count} ağ tünelde{(pendingPrefixes.Count > 0 ? $" · {pendingPrefixes.Count} bekliyor" : "")}";
             DrawGraph();
 
             if (tunnelOn)
@@ -685,24 +683,24 @@ public partial class MainWindow : Window
 
     private void UpdateChannel(GameEndpoint? target, bool gameRunning)
     {
-        if (!gameRunning) { ChannelText.Text = "—"; ChannelSub.Text = "Oyun açık değil"; ChannelLedText.Text = "OYUN KAPALI"; ChannelLedSub.Text = "--- . --- . --- . ---"; return; }
-        if (target is null) { ChannelText.Text = "Bağlanıyor…"; ChannelSub.Text = "Kanal sunucusu bekleniyor"; ChannelLedText.Text = "BAĞLANIYOR"; ChannelLedSub.Text = "kanal bekleniyor"; return; }
-        var name = BdoServers.ChannelName(target.Ip, target.Port);
-        ChannelText.Text = name ?? "Bilinmeyen kanal";
+        if (!gameRunning) { ChannelText.Text = "—"; ChannelSub.Text = "İzlenen uygulama çalışmıyor"; ChannelLedText.Text = "UYGULAMA KAPALI"; ChannelLedSub.Text = "--- . --- . --- . ---"; return; }
+        if (target is null) { ChannelText.Text = "Bağlanıyor…"; ChannelSub.Text = "Uygulama bağlantısı bekleniyor"; ChannelLedText.Text = "BAĞLANIYOR"; ChannelLedSub.Text = "bağlantı bekleniyor"; return; }
+        string? name = null;
+        ChannelText.Text = name ?? "Bilinmeyen hedef";
         ChannelSub.Text = $"{target.Ip}:{target.Port}";
-        ChannelLedText.Text = (name ?? "BİLİNMEYEN").ToUpper(new System.Globalization.CultureInfo("tr-TR"));
+        ChannelLedText.Text = (name ?? "HEDEF YOK").ToUpper(new System.Globalization.CultureInfo("tr-TR"));
         ChannelLedSub.Text = $"{target.Ip}:{target.Port}";
     }
 
     private void UpdateLiveDisplay(IReadOnlyList<GameConnection> connections, bool gameRunning)
     {
-        if (!gameRunning) { LiveRoutesText.Text = "OYUN KAPALI"; return; }
+        if (!gameRunning) { LiveRoutesText.Text = "UYGULAMA KAPALI"; return; }
         if (connections.Count == 0) { LiveRoutesText.Text = "BAĞLANTI BEKLENİYOR…\n(kanal geçişinde birkaç saniye\n boş kalması normaldir)"; return; }
         var tunnelAddress = services.TunnelAddress ?? "";
         var lines = connections.OrderBy(connection => connection.Ip, StringComparer.Ordinal).ThenBy(connection => connection.Port).Select(connection =>
         {
             var inTunnel = ConnectionPath.IsTunnel(connection.LocalIp, tunnelAddress);
-            var name = BdoServers.ChannelName(connection.Ip, connection.Port) ?? "Servis";
+            var name = $"{connection.Ip}:{connection.Port}";
             var state = inTunnel ? "● TÜNEL" : "○ DOĞRUDAN";
             return $"{state,-11} {(connection.Ip + ":" + connection.Port),-22} {name}";
         });
@@ -713,7 +711,7 @@ public partial class MainWindow : Window
     private void LogProbeFailure(string path, GameEndpoint target, string? reason)
     {
         var key = $"{path}|{target.Ip}:{target.Port}";
-        if (loggedProbeFailures.Add(key)) services.Log($"İlk {path} oyun ping hatası {target.Ip}:{target.Port}: {reason ?? "bilinmeyen hata"}");
+        if (loggedProbeFailures.Add(key)) services.Log($"İlk {path} uygulama ping hatası {target.Ip}:{target.Port}: {reason ?? "bilinmeyen hata"}");
     }
     private static string FormatAge(TimeSpan age) => age.TotalDays >= 1 ? $"{(int)age.TotalDays} g {age.Hours} sa" : age.TotalHours >= 1 ? $"{age.Hours} sa {age.Minutes} dk" : age.TotalMinutes >= 1 ? $"{age.Minutes} dk {age.Seconds} sn" : $"{Math.Max(0, age.Seconds)} sn önce";
     private static void AddSample(Queue<double?> samples, double? value) { samples.Enqueue(value); while (samples.Count > 60) samples.Dequeue(); }
@@ -733,13 +731,13 @@ public partial class MainWindow : Window
     {
         ServerListBox.ItemsSource = null;
         ServerListBox.ItemsSource = new ObservableCollection<string>(services.KnownServers);
-        ServerCount.Text = $"Kendi eklediğiniz ağlar · {services.KnownServers.Count}  (yerleşik BDO ağları her zaman eklidir)";
-        var routes = AppRoutes.BuildUnion(services.Apps);
+        ServerCount.Text = $"Kendi eklediğiniz ağlar · {services.KnownServers.Count} ";
+        var routes = AppRoutes.BuildUnion(services.Apps, services.EndpointIp);
         var owned = services.OwnedGameRoutes.ToHashSet(StringComparer.Ordinal);
         var tunnelOn = TunnelToggle.IsChecked == true;
         var lines = routes.Select(prefix =>
         {
-            var label = BdoServers.LabelFor(prefix) ?? (services.KnownServers.Contains(prefix) ? "Elle eklendi" : "Öğrenildi");
+            var label = services.KnownServers.Contains(prefix) ? "Elle eklendi" : "Öğrenildi";
             var state = !tunnelOn ? "○ HAZIR " : owned.Contains(prefix) ? "● TÜNEL " : pendingPrefixes.Contains(prefix) ? "◐ SIRADA" : "○ HAZIR ";
             return $"{state}  {prefix,-18} {label}";
         });
@@ -781,7 +779,7 @@ public partial class MainWindow : Window
     private async Task CleanupCoreAsync()
     {
         services.CleanupOwnedRoutes();
-        await services.UninstallAsync("BdoTunnel", CancellationToken.None).ConfigureAwait(false);
+        await services.UninstallAsync("AppTunnel", CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>Windows oturumu kapanırken çağrılır; arka planda ve zaman sınırıyla temizler.</summary>

@@ -18,9 +18,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Test
-        run: dotnet test BdoTunnel.sln -p:NuGetAudit=false --verbosity minimal
+        run: dotnet test AppTunnel.sln -p:NuGetAudit=false --verbosity minimal
       - name: Build (Release)
-        run: dotnet build app/BdoTunnel.App/BdoTunnel.App.csproj -c Release -p:NuGetAudit=false --verbosity minimal
+        run: dotnet build app/AppTunnel.App/AppTunnel.App.csproj -c Release -p:NuGetAudit=false --verbosity minimal
 
   server:
     name: Server tools (Python)
