@@ -2,7 +2,7 @@
 
 Windows için kendi sunucunuzda çalışan, uygulama bazlı WireGuard bölünmüş tüneli (split tunnel): bir uygulama seçin, AppTunnel onun konuştuğu sunucuları öğrensin ve yalnızca o trafiği kendi sunucunuzdan geçirsin.
 
-[![CI](https://github.com/mrttkan/apptunnel/actions/workflows/ci.yml/badge.svg)](https://github.com/mrttkan/apptunnel/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mrttkan/apptunnel?sort=semver&color=8b1d3f)](https://github.com/mrttkan/apptunnel/releases/latest) [![License: MIT](https://img.shields.io/github/license/mrttkan/apptunnel?color=blue)](LICENSE) ![Windows client](https://img.shields.io/badge/client-Windows-0078D6?logo=windows&logoColor=white) ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) ![WireGuard](https://img.shields.io/badge/WireGuard-88171A?logo=wireguard&logoColor=white)
+[![CI](https://github.com/mrttkan/apptunnel/actions/workflows/ci.yml/badge.svg)](https://github.com/mrttkan/apptunnel/actions/workflows/ci.yml) [![Release](https://img.shields.io/badge/release-v8.0.0-8b1d3f)](https://github.com/mrttkan/apptunnel/releases/latest) [![License: MIT](https://img.shields.io/github/license/mrttkan/apptunnel?color=blue)](LICENSE) ![Windows client](https://img.shields.io/badge/client-Windows-0078D6?logo=windows&logoColor=white) ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) ![WireGuard](https://img.shields.io/badge/WireGuard-88171A?logo=wireguard&logoColor=white)
 
 [English](README.md) · [Kullanım rehberi](docs/usage.md) · [Sunucu kurulumu](server/README.md) · [Son kullanıcı kurulumu (KURULUM.txt)](KURULUM.txt) · [Sürümler](https://github.com/mrttkan/apptunnel/releases/latest)
 
