@@ -1,41 +1,29 @@
-﻿BDO TUNNEL v7 — KURULUM VE KULLANIM
-
-NE DEGISTI?
-- Kanal ve Solare gecislerinde kopmaya yol acan hata giderildi: uygulama artik
-  oyun sirasinda rotalari silip yeniden eklemiyor.
-- Bilinen tum BDO sunucu aglari uygulamaya gomulu; baglanir baglanmaz tuneldeler.
-- Yeni bir sunucu gorulurse, o sunucuyla acik baglanti kapaninca guvenle eklenir.
-  Acik oyun baglantisi asla ortada koparilmaz.
-- Yeni, sade arayuz: buyuk BAGLAN dugmesi, kanal adi, ping, dijital sunucu ekrani.
+﻿APPTUNNEL — KURULUM VE KULLANIM
 
 ILK KURULUM
-1. Bu klasoru (veya RAR'i cikarip) istediginiz yere koyun. BdoTunnel.exe ve
-   servers.txt ayni klasorde kalsin.
+1. Bu klasoru (veya zip arsivini cikarip) istediginiz yere koyun.
 2. WireGuard for Windows kurulu degilse uygulamadaki "WireGuard'i kur" dugmesine
    basin veya https://www.wireguard.com/install/ adresinden kurun.
-3. BdoTunnel.exe'ye cift tiklayin; Windows yonetici izni sorarsa "Evet" deyin.
-4. Size ozel .conf profil dosyasini "Profil ekle" ile secin.
-   (Profili exe ile ayni klasore koyarsaniz ilk acilista otomatik eklenir.)
-   Daha once BDO Tunnel kullandiysaniz profiliniz zaten kayitlidir.
+3. AppTunnel.exe dosyasina cift tiklayin; Windows yonetici izni sorarsa "Evet" deyin.
+   (SmartScreen uyarisi cikarsa: "Daha fazla bilgi" > "Yine de calistir".)
+4. Size verilen .conf profil dosyasini "Profil ekle" ile secin (veya "Profil yapistir"
+   ile yapistirin). Profili exe ile ayni klasore koyarsaniz ilk acilista otomatik
+   eklenir. Daha once AppTunnel kullandiysaniz profiliniz zaten kayitlidir.
 
-HER OYUNDA
-1. Once BAGLAN'a basin, yesil "TUNELDE" yazisini bekleyin.
-2. Sonra oyunu acin.
-3. Cikarken once oyunu kapatin, sonra BAGLANTIYI KES'e basin.
-   (Ayarlar'dan "Oyun acilinca otomatik bagla" secenegini de acabilirsiniz.)
-
-EKRAN
-- OYUN PINGI: oyun sunucusuna gecikme. KANAL: su anki kanal (Calpheon 1, Arsha...).
-- KAYITLI SUNUCULAR: tunelden gecen aglar. "TUNEL" = aktif, "SIRADA" = bekleyen.
-- CANLI OYUN BAGLANTILARI: oyunun su anki baglantilari; hepsi "TUNEL" olmali.
-- Kanal degistirirken baglanti listesinin birkac saniye bos kalmasi normaldir.
+UYGULAMA SECIMI VE BAGLANTI
+1. "Uygulamalar" sekmesinden tünellemek istediginiz uygulamayi secin
+   ("Calisan uygulamalardan ekle" veya ".exe sec").
+   Hazir ornekler icin paket icindeki examples\apps klasorundeki .json dosyalarini
+   "Sunucu listesi" > "apps.json ice/disa aktar" dugmesiyle yukleyebilirsiniz.
+2. Ana ekranda "BAGLAN" dugmesine basin ve yesil "TUNELDE" yazisini bekleyin.
+3. Ardindan uygulamanizi acin.
+4. Cikarken once uygulamanizi kapatin, sonra "BAGLANTIYI KES" dugmesine basin.
 
 SORUN GIDERME
-- SmartScreen uyarisi: uygulama imzasiz. "Daha fazla bilgi" > "Yine de calistir".
 - "Sunucuya ulasilamiyor": internetinizi ve WireGuard kurulumunu kontrol edin,
   uygulamayi yeniden acip tekrar BAGLAN'a basin.
-- Sorun olursa Gunluk sekmesindeki metni paylasin. Profil (.conf) dosyanizi
+- Sorun olursa "Gunluk" sekmesindeki metni paylasin. Profil (.conf) dosyanizi
   KIMSEYLE paylasmayin: ozel anahtar icerir.
 
-GUVENLIK: Profil dosyasi kisiseldir. Profil sahibi kullaniminizi gorebilir ve
+GUVENLIK: Profil dosyasi kisiseldir. Sunucu sahibi kullaniminizi gorebilir ve
 baglantinizi devre disi birakabilir.

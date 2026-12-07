@@ -1,1 +1,0 @@
-﻿# Oyun sunuculari (IPv4 veya CIDR)
