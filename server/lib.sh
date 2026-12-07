@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# The variables set here are used by the scripts that source this file, which ShellCheck
+# cannot see from lib.sh alone.
+# shellcheck disable=SC2034
 # Shared settings for the AppTunnel server scripts. Source it; do not run it.
 # Values come from $APPTUNNEL_ENV (default /etc/apptunnel/apptunnel.env); see server/README.md.
 

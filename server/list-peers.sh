@@ -8,7 +8,7 @@ apptunnel_load
 
 if [[ ! -f $WG_CONF ]]; then echo "WireGuard configuration not found."; exit 0; fi
 printf 'Name\tIP\tLast handshake\tReceived bytes\tSent bytes\n'
-wg show "$WG_IFACE" dump | tail -n +2 | while IFS=$'\t' read -r public psk endpoint allowed handshake rx tx keepalive; do
+wg show "$WG_IFACE" dump | tail -n +2 | while IFS=$'\t' read -r public _ _ allowed handshake rx tx _; do
   [[ -n ${public:-} ]] || continue
   name=$(awk -v public="$public" '
     /^# / { name=substr($0,3) }

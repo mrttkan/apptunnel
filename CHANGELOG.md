@@ -1,11 +1,23 @@
 # Changelog
 
-All notable changes to BDO Tunnel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each version matches a [release](https://github.com/mrttkan/bdo-tunnel/releases).
+All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each version matches a [release](https://github.com/mrttkan/apptunnel/releases).
 
-## [Unreleased]
+## v8.0.0 — AppTunnel
+
+### Changed
+- Renamed the project, solution, executable, service, and server units from BDO Tunnel (`BdoTunnel`) to **AppTunnel** (`AppTunnel`, `wg-apptunnel`, `apptunnel-tcp-proxy`).
+- Removed built-in game server networks (`dist/servers.txt`, `servers.txt`); added `examples/apps/` JSON presets (including `examples/apps/black-desert.json`) for optional import via `apps.json`.
+- Read the WireGuard endpoint exclusively from the imported `.conf` profile, with hostname resolution support in addition to IPv4 literals.
+- Added `/etc/apptunnel/apptunnel.env` server configuration with `PUBLIC_ENDPOINT`, `WG_IFACE`, `WG_SUBNET`, `WG_PORT`, and auto-detected `WAN_IFACE`.
+- Moved the usage monitor (`server/monitor`) to the `bdo` branch.
 
 ### Added
-- Guide for routing other apps through the tunnel, with Discord as the example (`docs/diger-uygulamalar.md`).
+- Usage guide for routing apps through the tunnel (`docs/usage.md`, replacing `docs/diger-uygulamalar.md`) and a Turkish README (`README.tr.md`).
+- CI: ShellCheck and `server/test_lib.sh`, actions pinned to commit SHAs, and a check that fails the build on game-specific names or personal addresses.
+
+### Security
+- Added outbound SMTP (`25`, `465`, `587`) egress blocking for tunnel peers on the server and in the split-TCP proxy.
+- The monitor no longer sends command buttons (they carry the command token) when only public ntfy.sh is configured.
 
 ## [v7] — 2026-11-30
 

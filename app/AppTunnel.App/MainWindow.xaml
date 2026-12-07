@@ -103,7 +103,7 @@
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Padding="11" Margin="5,0">
           <StackPanel>
-            <TextBlock Text="KANAL" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="HEDEF" Style="{StaticResource CardTitle}"/>
             <TextBlock x:Name="ChannelText" Text="—" Style="{StaticResource BigValue}" FontSize="17" TextWrapping="Wrap" LineHeight="19"/>
             <TextBlock x:Name="ChannelSub" Text="İzlenen uygulama çalışmıyor" Style="{StaticResource SmallMuted}"/>
           </StackPanel>

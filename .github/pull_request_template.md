@@ -1,8 +1,8 @@
 ## What changed
 
 ## How I verified it
-- [ ] `dotnet test BdoTunnel.sln`
-- [ ] Python tests (`server/monitor`, `server/proxy`) if server code changed
+- [ ] `dotnet test AppTunnel.sln -p:NuGetAudit=false`
+- [ ] `bash server/test_lib.sh` and `python -m unittest discover -s server/proxy -v` if server code changed
 - [ ] Checked the UI with `-c DryRun --demo-data` if the UI changed
 
 ## Checklist

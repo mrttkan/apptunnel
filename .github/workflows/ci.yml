@@ -13,24 +13,48 @@ jobs:
     name: Windows client (.NET 10)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
+      # NuGetAudit is off because restore runs with --ignore-failed-sources offline caches (see CONTRIBUTING.md).
       - name: Test
         run: dotnet test AppTunnel.sln -p:NuGetAudit=false --verbosity minimal
       - name: Build (Release)
         run: dotnet build app/AppTunnel.App/AppTunnel.App.csproj -c Release -p:NuGetAudit=false --verbosity minimal
 
   server:
-    name: Server tools (Python)
+    name: Server tools
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Proxy tests
         run: python -m unittest discover -s server/proxy -v
-      - name: Shell syntax
-        run: for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+      - name: lib.sh tests
+        run: bash server/test_lib.sh
+      - name: ShellCheck
+        run: shellcheck -x server/*.sh server/proxy/*.sh
+
+  generic:
+    name: No game or personal constants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Forbidden words
+        run: |
+          if git grep -n -I -i -E "blackdesert|black desert|pearl abyss|frankfurt|oracle|92\.5\.137\.228|\bbdo\b|bdotunnel" -- . \
+               ':!CHANGELOG.md' ':!docs/superpowers/**' ':!examples/apps/black-desert.json' \
+               ':!README.md' ':!README.tr.md' ':!.github/workflows/ci.yml'; then
+            echo "Game-specific or personal constants found (see above)."
+            exit 1
+          fi
+          for f in README.md README.tr.md; do
+            n=$(grep -c -i -E "bdo|black desert" "$f" || true)
+            if [ "$n" -gt 1 ]; then
+              echo "$f: only one History line may mention the BDO build ($n found)"
+              exit 1
+            fi
+          done
