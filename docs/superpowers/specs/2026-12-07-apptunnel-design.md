@@ -29,8 +29,9 @@ TCP through an optional split-TCP proxy.
 
 1. From current `master`, create branch `bdo` and tag `v7-bdo`. The `v7` release and its download
    link are unchanged.
-2. Add `server/monitor` (from the private dev repo) to the `bdo` branch only. It was audited on
-   2026-12-07 and contains no secrets.
+2. `server/monitor` is already in the public repo (found while planning), so it simply stays on
+   `bdo` and is removed from `master`. Before branching, port the 2026-12-07 security fix (SMTP
+   egress block, no command buttons on public ntfy) from the private dev repo, so `bdo` has it too.
 3. Convert `master` to AppTunnel through reviewable PRs (client, server, docs/CI) rather than one
    large change.
 4. When done, rename the repository, update description and topics.
@@ -111,7 +112,7 @@ says so and explains SHA-256 verification.
 
 ## PR order
 
-1. `bdo` branch, `v7-bdo` tag, monitor on `bdo` (plus this spec on `master`).
+1. Security-fix port (plus this spec and the plan on `master`); after merge, `bdo` branch and `v7-bdo` tag.
 2. Client.
 3. Server.
 4. Docs and CI.
