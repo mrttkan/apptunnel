@@ -148,5 +148,16 @@ class ProxyRelayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, b"b")
 
 
+class DestinationPolicyTests(unittest.TestCase):
+    def test_mail_submission_ports_are_refused(self):
+        source = pathlib.Path(__file__).with_name("bdo-tcp-proxy.py")
+        spec = importlib.util.spec_from_file_location("bdo_proxy_policy", source)
+        proxy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proxy)
+        for port in (25, 465, 587):
+            self.assertFalse(proxy.allowed_destination("8.8.8.8", port))
+        self.assertTrue(proxy.allowed_destination("8.8.8.8", 443))
+        self.assertFalse(proxy.allowed_destination("10.0.0.5", 443))
+
 if __name__ == "__main__":
     unittest.main()

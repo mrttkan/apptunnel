@@ -103,6 +103,25 @@ class MonitorLogicTests(unittest.TestCase):
         self.assertIsNone(parse_command("wrong kes ada", "secret", {"ada"}))
         self.assertIsNone(parse_command("secret kes ../x", "secret", {"../x"}))
 
+class PublicChannelButtonTests(unittest.TestCase):
+    def _monitor(self, private_base):
+        from bdo_monitor import Monitor
+        m = object.__new__(Monitor)
+        m.private_base = private_base
+        m.url = (private_base or "https://ntfy.sh") + "/konu"
+        m.cmd_topic = "komut"
+        m.token = "t" * 40
+        m.button_token = "tk_buton"
+        return m
+
+    def test_buttons_carrying_cmd_token_are_not_sent_to_public_ntfy(self):
+        self.assertIsNone(self._monitor("")._actions("ada", include_unblock=True))
+
+    def test_private_server_still_gets_buttons(self):
+        actions = self._monitor("https://ntfy.ozel")._actions("ada")
+        self.assertTrue(actions)
+        self.assertTrue(all("ntfy.ozel" in a["url"] for a in actions))
+
 if __name__ == "__main__":
     unittest.main()
 from bdo_monitor import account_peer_counters, payload_for, usage_totals
