@@ -286,6 +286,10 @@ class Monitor:
             self._send(self.public_url, "BDO Tunnel: " + body, title, tags, priority, None, {})
 
     def _actions(self, peer, include_unblock=False):
+        # Button bodies carry CMD_TOKEN. On public ntfy.sh (no private server configured) anyone who
+        # knows the topic could read it and cut peers, so buttons are sent only to the private server.
+        if not self.private_base:
+            return None
         base = self.url.rsplit("/", 1)[0] + "/" + urllib.parse.quote(self.cmd_topic, safe="")
         return command_actions(base, self.token, peer, include_unblock, self.button_token if self.private_base else "")
 

@@ -31,11 +31,16 @@ def original_destination(sock):
     return socket.inet_ntoa(raw[4:8]), port
 
 
+# Mail submission ports: a leaked peer profile must not turn the server into a spam relay.
+# The same ports are dropped in the WireGuard FORWARD chain (server/setup.sh).
+BLOCKED_PORTS = frozenset({25, 465, 587})
+
+
 def allowed_destination(ip, port, own_addresses=()):
     address = ipaddress.ip_address(ip)
     if address.version != 4 or not address.is_global or ip in own_addresses:
         return False
-    return port > 0
+    return port > 0 and port not in BLOCKED_PORTS
 
 
 def tune(sock):
