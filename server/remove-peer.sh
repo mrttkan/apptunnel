@@ -5,6 +5,7 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/lib.sh"
 apptunnel_require_root
 apptunnel_load
+apptunnel_lock
 if [[ $# -ne 1 || ! $1 =~ ^[a-z0-9_-]{1,32}$ ]]; then echo "Usage: sudo $0 <name>" >&2; exit 2; fi
 NAME=$1
 CLIENT="$CLIENT_DIR/$NAME.conf"
