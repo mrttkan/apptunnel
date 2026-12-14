@@ -514,15 +514,17 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     {
         try
         {
-            if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 512 * 1024)
-            {
-                var old = LogPath + ".1";
-                if (File.Exists(old)) File.Delete(old);
-                File.Move(LogPath, old);
-            }
             var entry = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}";
             lock (logGate)
             {
+                // Döndürme de kilit içinde: iki iş parçacığı aynı anda Move yapınca biri hata alıp
+                // satırı kaybediyordu ya da yeni açılan dosyayı .1 ile eziyordu.
+                if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 512 * 1024)
+                {
+                    var old = LogPath + ".1";
+                    if (File.Exists(old)) File.Delete(old);
+                    File.Move(LogPath, old);
+                }
                 File.AppendAllText(LogPath, entry + Environment.NewLine);
                 foreach (var line in entry.Replace("\r", "").Split('\n')) logTail.AddLast(line);
                 while (logTail.Count > LogTailLines) logTail.RemoveFirst();
@@ -623,11 +625,15 @@ public sealed class GameConnectionWatcher
     public IReadOnlyList<GameConnection> GetDetailedGameConnections(IEnumerable<string> processNames)
     {
         var names = processNames.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var pids = new Dictionary<uint, string>();
-        foreach (var process in Process.GetProcesses())
+        // Eskiden her 2 sn'de Process.GetProcesses() ile tüm süreçler açılıyordu. Artık önce TCP
+        // tablosu okunuyor ve yalnızca kurulu bağlantısı olan PID'lerin adı çözülüyor.
+        var pids = new Dictionary<uint, string?>();
+        string? NameOf(uint pid)
         {
-            using (process)
-                try { if (names.Contains(process.ProcessName)) pids[(uint)process.Id] = process.ProcessName + ".exe"; } catch { }
+            if (pids.TryGetValue(pid, out var cached)) return cached;
+            string? name = null;
+            try { using var process = Process.GetProcessById((int)pid); if (names.Contains(process.ProcessName)) name = process.ProcessName + ".exe"; } catch { }
+            return pids[pid] = name;
         }
         // Boyut sorgusu ile doldurma arasında yeni bağlantı açılırsa ikinci çağrı
         // ERROR_INSUFFICIENT_BUFFER döner ve yeni boyutu yazar. Eskiden bu durumda sessizce boş
@@ -653,7 +659,7 @@ public sealed class GameConnectionWatcher
             for (var i = 0; i < count; i++)
             {
                 var row = System.Runtime.InteropServices.Marshal.PtrToStructure<TcpRow>(IntPtr.Add(table, 4 + i * rowSize));
-                if (row.State != TcpEstablished || !pids.TryGetValue(row.Pid, out var processName)) continue;
+                if (row.State != TcpEstablished || row.Pid == 0 || NameOf(row.Pid) is not { } processName) continue;
                 var ip = new IPAddress(BitConverter.GetBytes(row.RemoteAddress)).ToString();
                 var port = RemotePortDecoder.Decode(row.RemotePort1, row.RemotePort2);
                 var localIp = new IPAddress(BitConverter.GetBytes(row.LocalAddress)).ToString();
