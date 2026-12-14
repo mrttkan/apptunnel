@@ -99,7 +99,16 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     public string LastLog { get { lock (logGate) return string.Join(Environment.NewLine, logTail); } }
     public int LogVersion { get; private set; }
     /// <summary>Uygulamanın eklediği uygulama rotaları (sunucu /32 rotası hariç).</summary>
-    public IReadOnlyCollection<string> OwnedGameRoutes => ownedRoutes.Where(route => route != vmRouteAddress + "/32" && !route.StartsWith("10.66.66.", StringComparison.Ordinal)).ToArray();
+    public IReadOnlyCollection<string> OwnedGameRoutes
+    {
+        get
+        {
+            var subnet = TunnelSubnetPrefix;
+            return ownedRoutes.Where(route => route != vmRouteAddress + "/32" && !route.StartsWith(subnet, StringComparison.Ordinal)).ToArray();
+        }
+    }
+    /// <summary>Tünel alt ağı profildeki Address satırından okunur; sunucu WG_SUBNET ile 10.66.66.0/24 dışında bir /24 kullanabilir.</summary>
+    private string TunnelSubnetPrefix => WireGuardProfile.SubnetPrefix(ProfileAddress);
     public int TunnelInterfaceIndex => FindTunnelInterface();
     public Action<string>? Progress { get; set; }
 
@@ -229,10 +238,13 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         }
     }
 
-    private static NetworkInterface? FindTunnelNetworkInterface()
-        => NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name.Equals("AppTunnel", StringComparison.OrdinalIgnoreCase)
+    private NetworkInterface? FindTunnelNetworkInterface()
+    {
+        var subnet = TunnelSubnetPrefix;
+        return NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name.Equals("AppTunnel", StringComparison.OrdinalIgnoreCase)
             || n.Description.Contains("AppTunnel", StringComparison.OrdinalIgnoreCase)
-            || n.GetIPProperties().UnicastAddresses.Any(a => a.Address.ToString().StartsWith("10.66.66.", StringComparison.Ordinal)));
+            || n.GetIPProperties().UnicastAddresses.Any(a => a.Address.ToString().StartsWith(subnet, StringComparison.Ordinal)));
+    }
 
     private static bool IsPhysicalAdapter(NetworkInterface nic)
         => nic.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211
@@ -531,10 +543,11 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         SaveOwnedRoutes();
     }
 
-    private static int FindTunnelInterface()
+    private int FindTunnelInterface()
     {
+        var subnet = TunnelSubnetPrefix;
         foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-            try { if (ni.GetIPProperties().UnicastAddresses.Any(ip => ip.Address.ToString().StartsWith("10.66.66."))) return ni.GetIPProperties().GetIPv4Properties()?.Index ?? -1; } catch { }
+            try { if (ni.GetIPProperties().UnicastAddresses.Any(ip => ip.Address.ToString().StartsWith(subnet, StringComparison.Ordinal))) return ni.GetIPProperties().GetIPv4Properties()?.Index ?? -1; } catch { }
         return -1;
     }
 
@@ -600,6 +613,7 @@ public sealed class GameConnectionWatcher
 {
     private const int TcpTableOwnerPidAll = 5;
     private const int TcpEstablished = 5;
+    private const uint ErrorInsufficientBuffer = 122;
     [System.Runtime.InteropServices.DllImport("iphlpapi.dll", SetLastError = true)] private static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool order, int family, int tableClass, uint reserved);
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct TcpRow { public uint State, LocalAddress; public byte LocalPort1, LocalPort2, LocalPort3, LocalPort4; public uint RemoteAddress; public byte RemotePort1, RemotePort2, RemotePort3, RemotePort4; public uint Pid; }
 
@@ -615,13 +629,24 @@ public sealed class GameConnectionWatcher
             using (process)
                 try { if (names.Contains(process.ProcessName)) pids[(uint)process.Id] = process.ProcessName + ".exe"; } catch { }
         }
+        // Boyut sorgusu ile doldurma arasında yeni bağlantı açılırsa ikinci çağrı
+        // ERROR_INSUFFICIENT_BUFFER döner ve yeni boyutu yazar. Eskiden bu durumda sessizce boş
+        // liste dönülüyordu (o turda oyun bağlantıları görünmüyordu); şimdi birkaç kez yeniden denenir.
         var size = 0;
         _ = GetExtendedTcpTable(IntPtr.Zero, ref size, true, 2, TcpTableOwnerPidAll, 0);
         if (size <= 0) return [];
-        var table = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+        var table = IntPtr.Zero;
         try
         {
-            if (GetExtendedTcpTable(table, ref size, true, 2, TcpTableOwnerPidAll, 0) != 0) return [];
+            uint result = ErrorInsufficientBuffer;
+            for (var attempt = 0; attempt < 4 && result == ErrorInsufficientBuffer; attempt++)
+            {
+                if (table != IntPtr.Zero) System.Runtime.InteropServices.Marshal.FreeHGlobal(table);
+                size += 16 * System.Runtime.InteropServices.Marshal.SizeOf<TcpRow>(); // birkaç yeni bağlantı için pay
+                table = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+                result = GetExtendedTcpTable(table, ref size, true, 2, TcpTableOwnerPidAll, 0);
+            }
+            if (result != 0) return [];
             var count = System.Runtime.InteropServices.Marshal.ReadInt32(table);
             var rowSize = System.Runtime.InteropServices.Marshal.SizeOf<TcpRow>();
             var found = new HashSet<GameConnection>();
@@ -636,7 +661,7 @@ public sealed class GameConnectionWatcher
             }
             return found.ToArray();
         }
-        finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(table); }
+        finally { if (table != IntPtr.Zero) System.Runtime.InteropServices.Marshal.FreeHGlobal(table); }
     }
 }
 
