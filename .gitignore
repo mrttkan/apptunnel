@@ -6,6 +6,7 @@ paket/
 dist/*.exe
 dist-yeni/
 __pycache__/
+server/proxy-rs/target/
 
 # WireGuard profiles contain private keys — never commit
 *.conf
