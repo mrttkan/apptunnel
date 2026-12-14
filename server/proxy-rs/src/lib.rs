@@ -54,7 +54,12 @@ pub struct Proxy {
 
 impl Proxy {
     pub fn new(limits: Limits, resolver: Resolver, policy: Policy) -> Arc<Self> {
-        Arc::new(Proxy { limits, resolver, policy, counts: Mutex::new(HashMap::new()) })
+        Arc::new(Proxy {
+            limits,
+            resolver,
+            policy,
+            counts: Mutex::new(HashMap::new()),
+        })
     }
 
     /// The production setup: SO_ORIGINAL_DST and the ported destination policy.
@@ -78,7 +83,9 @@ pub fn original_destination(sock: &TcpStream) -> io::Result<(String, u16)> {
     let addr = SockRef::from(sock).original_dst()?;
     match addr.as_socket() {
         Some(SocketAddr::V4(v4)) => Ok((v4.ip().to_string(), v4.port())),
-        _ => Err(io::Error::new(io::ErrorKind::Other, "only IPv4 original destinations are supported")),
+        _ => Err(io::Error::other(
+            "only IPv4 original destinations are supported",
+        )),
     }
 }
 
@@ -107,7 +114,9 @@ pub fn tune(sock: &TcpStream) {
 
 /// Log line in Python's `logging` format ("%(asctime)s %(levelname)s %(message)s"), UTC.
 pub fn log(msg: &str) {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let secs = now.as_secs() as i64;
     let (days, sod) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
@@ -130,7 +139,11 @@ pub fn log(msg: &str) {
 }
 
 /// Copy one direction; on any end, half-close the writer (Python's `write_eof`).
-async fn pump(mut reader: OwnedReadHalf, mut writer: OwnedWriteHalf, counter: Arc<AtomicU64>) -> io::Result<()> {
+async fn pump(
+    mut reader: OwnedReadHalf,
+    mut writer: OwnedWriteHalf,
+    counter: Arc<AtomicU64>,
+) -> io::Result<()> {
     let mut buf = vec![0u8; BUFFER_SIZE];
     let result = async {
         loop {
@@ -173,10 +186,23 @@ pub async fn relay(proxy: Arc<Proxy>, client: TcpStream, client_ip: Option<Strin
     };
 
     if !over_limit {
-        if let Err(e) = run(&proxy, client, &client_ip, &mut destination, &up, &down, &mut reason).await {
+        if let Err(e) = run(
+            &proxy,
+            client,
+            &client_ip,
+            &mut destination,
+            &up,
+            &down,
+            &mut reason,
+        )
+        .await
+        {
             reason = Some(e.reason.clone());
             if !e.connected {
-                log(&format!("connect failed client={client_ip} destination={destination} reason={}", e.reason));
+                log(&format!(
+                    "connect failed client={client_ip} destination={destination} reason={}",
+                    e.reason
+                ));
             }
         }
     }
@@ -206,7 +232,10 @@ struct RelayError {
 }
 
 fn fail(reason: impl Into<String>) -> RelayError {
-    RelayError { reason: reason.into(), connected: false }
+    RelayError {
+        reason: reason.into(),
+        connected: false,
+    }
 }
 
 async fn run(
@@ -221,16 +250,25 @@ async fn run(
     let (ip, port) = (proxy.resolver)(&client).map_err(|e| fail(e.to_string()))?;
     *destination = tuple_repr(&ip, port);
     if !(proxy.policy)(&ip, port).map_err(fail)? {
-        return Err(fail(format!("refusing private or local destination {ip}:{port}")));
+        return Err(fail(format!(
+            "refusing private or local destination {ip}:{port}"
+        )));
     }
-    let upstream = match tokio::time::timeout(proxy.limits.connect_timeout, TcpStream::connect((ip.as_str(), port))).await {
+    let upstream = match tokio::time::timeout(
+        proxy.limits.connect_timeout,
+        TcpStream::connect((ip.as_str(), port)),
+    )
+    .await
+    {
         Err(_) => return Err(fail("TimeoutError")),
         Ok(Err(e)) => return Err(fail(e.to_string())),
         Ok(Ok(s)) => s,
     };
     tune(&client);
     tune(&upstream);
-    log(&format!("connect client={client_ip} destination={ip}:{port}"));
+    log(&format!(
+        "connect client={client_ip} destination={ip}:{port}"
+    ));
 
     let (cr, cw) = client.into_split();
     let (ur, uw) = upstream.into_split();
@@ -240,7 +278,8 @@ async fn run(
     ];
 
     // A client that never sends anything is a latency probe or a dead peer, not a game session.
-    let first = tokio::time::timeout(proxy.limits.no_client_data_timeout, first_done(&mut tasks)).await;
+    let first =
+        tokio::time::timeout(proxy.limits.no_client_data_timeout, first_done(&mut tasks)).await;
     let first = match first {
         Ok(r) => Some(r),
         Err(_) if up.load(Ordering::Relaxed) == 0 => {
@@ -252,7 +291,11 @@ async fn run(
     if let Some(r) = first {
         record(r, reason);
         // One direction finished: give the other a short grace period, never an open-ended wait.
-        let grace = if up.load(Ordering::Relaxed) == 0 { Duration::ZERO } else { proxy.limits.half_close_grace };
+        let grace = if up.load(Ordering::Relaxed) == 0 {
+            Duration::ZERO
+        } else {
+            proxy.limits.half_close_grace
+        };
         if let Ok(r) = tokio::time::timeout(grace, first_done(&mut tasks)).await {
             record(r, reason);
         }
@@ -283,7 +326,9 @@ async fn first_done(tasks: &mut [Option<JoinHandle<io::Result<()>>>; 2]) -> io::
             if let Some(h) = slot {
                 if let std::task::Poll::Ready(r) = std::pin::Pin::new(h).poll(cx) {
                     *slot = None;
-                    return std::task::Poll::Ready(r.unwrap_or_else(|e| Err(io::Error::new(io::ErrorKind::Other, e))));
+                    return std::task::Poll::Ready(
+                        r.unwrap_or_else(|e| Err(io::Error::other(e))),
+                    );
                 }
             }
         }

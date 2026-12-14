@@ -9,7 +9,11 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep, timeout};
 
 /// Starts a relay listener whose resolver always points at `upstream_port` and whose policy allows it.
-async fn start_relay(upstream_port: u16, limits: Limits, client_ip: &'static str) -> (Arc<Proxy>, u16) {
+async fn start_relay(
+    upstream_port: u16,
+    limits: Limits,
+    client_ip: &'static str,
+) -> (Arc<Proxy>, u16) {
     let proxy = Proxy::new(
         limits,
         Arc::new(move |_| Ok(("127.0.0.1".to_string(), upstream_port))),
@@ -59,7 +63,10 @@ async fn relay_and_half_close() {
     c.write_all(b"hello").await.unwrap();
     c.shutdown().await.unwrap();
     let mut got = Vec::new();
-    timeout(Duration::from_secs(2), c.read_to_end(&mut got)).await.unwrap().unwrap();
+    timeout(Duration::from_secs(2), c.read_to_end(&mut got))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(got, b"reply:hello");
     drop(c);
     sleep(Duration::from_millis(200)).await;
@@ -83,10 +90,16 @@ async fn probe_that_closes_without_sending_is_released_at_once() {
     let (proxy, port) = start_relay(up, Limits::default(), "127.0.0.3").await;
     let mut c = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut b = [0u8; 6];
-    timeout(Duration::from_secs(2), c.read_exact(&mut b)).await.unwrap().unwrap();
+    timeout(Duration::from_secs(2), c.read_exact(&mut b))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(&b, b"banner");
     drop(c);
-    timeout(Duration::from_secs(2), rx.recv()).await.unwrap().unwrap();
+    timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
     sleep(Duration::from_millis(300)).await;
     assert!(proxy.open_connections().is_empty());
 }
@@ -98,13 +111,19 @@ async fn silent_client_is_dropped_after_timeout() {
         sleep(Duration::from_secs(30)).await;
     })
     .await;
-    let limits = Limits { no_client_data_timeout: Duration::from_millis(500), ..Limits::default() };
+    let limits = Limits {
+        no_client_data_timeout: Duration::from_millis(500),
+        ..Limits::default()
+    };
     let (proxy, port) = start_relay(up, limits, "127.0.0.4").await;
     let mut c = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut b = [0u8; 6];
     c.read_exact(&mut b).await.unwrap();
     let mut rest = Vec::new();
-    timeout(Duration::from_secs(3), c.read_to_end(&mut rest)).await.unwrap().unwrap();
+    timeout(Duration::from_secs(3), c.read_to_end(&mut rest))
+        .await
+        .unwrap()
+        .unwrap();
     assert!(rest.is_empty());
     sleep(Duration::from_millis(300)).await;
     assert!(proxy.open_connections().is_empty());
@@ -123,7 +142,10 @@ async fn talking_client_survives_the_silent_timeout() {
         }
     })
     .await;
-    let limits = Limits { no_client_data_timeout: Duration::from_millis(300), ..Limits::default() };
+    let limits = Limits {
+        no_client_data_timeout: Duration::from_millis(300),
+        ..Limits::default()
+    };
     let (_proxy, port) = start_relay(up, limits, "127.0.0.5").await;
     let mut c = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     c.write_all(b"a").await.unwrap();
@@ -131,7 +153,10 @@ async fn talking_client_survives_the_silent_timeout() {
     c.read_exact(&mut one).await.unwrap();
     sleep(Duration::from_secs(1)).await;
     c.write_all(b"b").await.unwrap();
-    timeout(Duration::from_secs(2), c.read_exact(&mut one)).await.unwrap().unwrap();
+    timeout(Duration::from_secs(2), c.read_exact(&mut one))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(&one, b"b");
 }
 
@@ -142,7 +167,10 @@ async fn per_client_limit_is_enforced_and_released() {
         let _ = s.read_to_end(&mut sink).await;
     })
     .await;
-    let limits = Limits { max_per_client: 2, ..Limits::default() };
+    let limits = Limits {
+        max_per_client: 2,
+        ..Limits::default()
+    };
     let (proxy, port) = start_relay(up, limits, "127.0.0.6").await;
     let mut held = Vec::new();
     for _ in 0..2 {
@@ -154,7 +182,10 @@ async fn per_client_limit_is_enforced_and_released() {
     let mut third = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut rest = Vec::new();
     // Over the limit: the proxy closes this one at once.
-    timeout(Duration::from_secs(2), third.read_to_end(&mut rest)).await.unwrap().unwrap();
+    timeout(Duration::from_secs(2), third.read_to_end(&mut rest))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(proxy.open_connections().get("127.0.0.6"), Some(&2));
     drop(held);
     sleep(Duration::from_millis(300)).await;
@@ -178,7 +209,10 @@ async fn refused_destination_is_closed_without_connecting() {
     });
     let mut c = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut rest = Vec::new();
-    timeout(Duration::from_secs(2), c.read_to_end(&mut rest)).await.unwrap().unwrap();
+    timeout(Duration::from_secs(2), c.read_to_end(&mut rest))
+        .await
+        .unwrap()
+        .unwrap();
     assert!(rest.is_empty());
     sleep(Duration::from_millis(100)).await;
     assert!(proxy.open_connections().is_empty());

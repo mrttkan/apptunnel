@@ -11,20 +11,20 @@ pub const BLOCKED_PORTS: [i64; 3] = [25, 465, 587];
 
 /// Python 3.13 `ipaddress._IPv4Constants._private_networks`.
 const PRIVATE_V4: [(u32, u8); 14] = [
-    (0x0000_0000, 8),   // 0.0.0.0/8
-    (0x0A00_0000, 8),   // 10.0.0.0/8
-    (0x7F00_0000, 8),   // 127.0.0.0/8
-    (0xA9FE_0000, 16),  // 169.254.0.0/16
-    (0xAC10_0000, 12),  // 172.16.0.0/12
-    (0xC000_0000, 24),  // 192.0.0.0/24
-    (0xC000_00AA, 31),  // 192.0.0.170/31
-    (0xC000_0200, 24),  // 192.0.2.0/24
-    (0xC0A8_0000, 16),  // 192.168.0.0/16
-    (0xC612_0000, 15),  // 198.18.0.0/15
-    (0xC633_6400, 24),  // 198.51.100.0/24
-    (0xCB00_7100, 24),  // 203.0.113.0/24
-    (0xF000_0000, 4),   // 240.0.0.0/4
-    (0xFFFF_FFFF, 32),  // 255.255.255.255/32
+    (0x0000_0000, 8),  // 0.0.0.0/8
+    (0x0A00_0000, 8),  // 10.0.0.0/8
+    (0x7F00_0000, 8),  // 127.0.0.0/8
+    (0xA9FE_0000, 16), // 169.254.0.0/16
+    (0xAC10_0000, 12), // 172.16.0.0/12
+    (0xC000_0000, 24), // 192.0.0.0/24
+    (0xC000_00AA, 31), // 192.0.0.170/31
+    (0xC000_0200, 24), // 192.0.2.0/24
+    (0xC0A8_0000, 16), // 192.168.0.0/16
+    (0xC612_0000, 15), // 198.18.0.0/15
+    (0xC633_6400, 24), // 198.51.100.0/24
+    (0xCB00_7100, 24), // 203.0.113.0/24
+    (0xF000_0000, 4),  // 240.0.0.0/4
+    (0xFFFF_FFFF, 32), // 255.255.255.255/32
 ];
 /// `_private_networks_exceptions`: 192.0.0.9 and 192.0.0.10 are globally reachable.
 const PRIVATE_V4_EXCEPTIONS: [u32; 2] = [0xC000_0009, 0xC000_000A];
@@ -93,7 +93,11 @@ fn printable(c: char) -> bool {
 
 /// Python `repr(str)`, so log lines read the same as the Python proxy's.
 fn py_repr(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let q = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(q);
     for c in s.chars() {
@@ -130,7 +134,10 @@ pub fn allowed_destination(ip: &str, port: i64, own_addresses: &[String]) -> Res
     } else if parse_v6(ip).is_some() {
         return Ok(false); // IPv6: version != 4
     } else {
-        return Err(format!("{} does not appear to be an IPv4 or IPv6 address", py_repr(ip)));
+        return Err(format!(
+            "{} does not appear to be an IPv4 or IPv6 address",
+            py_repr(ip)
+        ));
     };
     if !global_v4 || own_addresses.iter().any(|o| o == ip) {
         return Ok(false);
@@ -157,12 +164,18 @@ mod tests {
         assert_eq!(a("192.0.0.9", 443), Ok(true));
         assert_eq!(a("224.0.0.1", 443), Ok(true)); // Python counts multicast as global
         assert_eq!(a("2001:4860:4860::8888", 443), Ok(false));
-        assert_eq!(allowed_destination("8.8.8.8", 443, &["8.8.8.8".into()]), Ok(false));
+        assert_eq!(
+            allowed_destination("8.8.8.8", 443, &["8.8.8.8".into()]),
+            Ok(false)
+        );
     }
 
     #[test]
     fn rejects_what_python_rejects() {
-        assert_eq!(a("8.8.8.08", 443), Err("'8.8.8.08' does not appear to be an IPv4 or IPv6 address".into()));
+        assert_eq!(
+            a("8.8.8.08", 443),
+            Err("'8.8.8.08' does not appear to be an IPv4 or IPv6 address".into())
+        );
         assert!(a("", 443).is_err());
         assert!(a(" 8.8.8.8", 443).is_err());
         assert!(a("256.1.1.1", 443).is_err());
@@ -178,10 +191,17 @@ mod recorded {
     fn matches_recorded_python_results() {
         let data = include_str!("../tests/policy_cases.tsv");
         let mut n = 0;
-        for line in data.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        for line in data
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.is_empty())
+        {
             let f: Vec<&str> = line.split('\t').collect();
             let (ip, port): (&str, i64) = (f[0], f[1].parse().unwrap());
-            let own: Vec<String> = if f[2].is_empty() { vec![] } else { f[2].split(',').map(String::from).collect() };
+            let own: Vec<String> = if f[2].is_empty() {
+                vec![]
+            } else {
+                f[2].split(',').map(String::from).collect()
+            };
             let got = match allowed_destination(ip, port, &own) {
                 Ok(true) => "true",
                 Ok(false) => "false",
