@@ -326,9 +326,8 @@ async fn first_done(tasks: &mut [Option<JoinHandle<io::Result<()>>>; 2]) -> io::
             if let Some(h) = slot {
                 if let std::task::Poll::Ready(r) = std::pin::Pin::new(h).poll(cx) {
                     *slot = None;
-                    return std::task::Poll::Ready(
-                        r.unwrap_or_else(|e| Err(io::Error::other(e))),
-                    );
+                    let result = r.unwrap_or_else(|e| Err(io::Error::other(e)));
+                    return std::task::Poll::Ready(result);
                 }
             }
         }
