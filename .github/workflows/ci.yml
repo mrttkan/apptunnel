@@ -38,6 +38,18 @@ jobs:
       - name: ShellCheck
         run: shellcheck -x server/*.sh server/proxy/*.sh
 
+  proxy-rs:
+    name: Rust proxy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Format
+        run: cargo fmt --check
+        working-directory: server/proxy-rs
+      - name: Test
+        run: cargo test --locked
+        working-directory: server/proxy-rs
+
   generic:
     name: No game or personal constants
     runs-on: ubuntu-latest
