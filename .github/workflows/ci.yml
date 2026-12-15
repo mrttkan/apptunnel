@@ -36,3 +36,48 @@ jobs:
         run: python -m unittest discover -s server/proxy -v
       - name: Shell syntax
         run: for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+
+  proxy-rs:
+    name: Rust proxy (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: server/proxy-rs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: |
+          if ! command -v cargo >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component rustfmt
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Format
+        run: cargo fmt --check
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked --bins --example bench
+      - name: Starts inside the systemd sandbox
+        run: |
+          bin="$PWD/target/release/apptunnel-tcp-proxy"
+          run() { sudo systemd-run --quiet --wait --pipe -p RestrictAddressFamilies="$1" -E APPTUNNEL_PROXY_HOST=127.0.0.1 /usr/bin/timeout 2 "$bin"; }
+          set +e
+          run "AF_INET AF_UNIX AF_NETLINK"; allowed=$?
+          run "AF_INET AF_UNIX"; denied=$?
+          set -e
+          echo "with AF_NETLINK: exit $allowed (124 = still running), without: exit $denied (1 = refused to start)"
+          test "$allowed" -eq 124 && test "$denied" -eq 1
+      - name: Python vs Rust
+        run: bash bench/run.sh ../proxy/bdo-tcp-proxy.py target/release/examples/bench | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bdo-tcp-proxy-${{ matrix.arch }}
+          path: server/proxy-rs/target/release/apptunnel-tcp-proxy
+          if-no-files-found: error
