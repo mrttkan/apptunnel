@@ -67,7 +67,7 @@ from an agent session. Server scripts change system state: run them only on a di
   (Windows client, Server tools, Rust proxy, No game or personal constants) and the owner's review.
 - Branch names: `feat/…`, `fix/…`, `docs/…`. One topic per PR; add an entry to `CHANGELOG.md`.
 - The original single-game build lives on a separate legacy branch (linked from the README
-  "History" line, release tag `v7`). Its fixes ship from that branch only; nothing game-specific
+  "History" line, tag `v1`). Its fixes ship from that branch only; nothing game-specific
   comes back to `master`.
 
 ## Public repository rules
