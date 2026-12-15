@@ -15,9 +15,9 @@ All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep
 - Static release badge in the READMEs; refreshed screenshots.
 
 ### Removed
-- Design and plan notes for the v8 rename (`docs/superpowers/`); lasting rules moved to `AGENTS.md`.
+- Design and plan notes for the rename (`docs/superpowers/`); lasting rules moved to `AGENTS.md`.
 
-## v8.0.0 — AppTunnel — 2026-12-07
+## v1.0.0 — AppTunnel — 2026-12-07
 
 ### Changed
 - Renamed the project, solution, executable, service, and server units from BDO Tunnel (`BdoTunnel`) to **AppTunnel** (`AppTunnel`, `wg-apptunnel`, `apptunnel-tcp-proxy`).
