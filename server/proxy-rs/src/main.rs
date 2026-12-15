@@ -23,10 +23,15 @@ fn main() -> std::io::Result<()> {
             .build()?
     };
     rt.block_on(async move {
-        let mut own = local_ipv4_addresses();
+        let mut own = local_ipv4_addresses().map_err(|e| {
+            std::io::Error::other(format!(
+                "cannot list this host's IPv4 addresses ({e}); a systemd unit needs AF_NETLINK in RestrictAddressFamilies"
+            ))
+        })?;
         if !own.contains(&host) {
             own.push(host.clone());
         }
+        log(&format!("own addresses: {}", own.join(", ")));
         let proxy = Proxy::production(own);
         let addr: SocketAddr = format!("{host}:{LISTEN_PORT}").parse().map_err(|e| {
             std::io::Error::new(
