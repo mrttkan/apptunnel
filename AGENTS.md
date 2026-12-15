@@ -79,6 +79,9 @@ from an agent session. Server scripts change system state: run them only on a di
   `examples/apps/` presets and one History line per README are exempt.
 - Commits use a GitHub noreply author address, never a personal e-mail. No AI attribution lines
   in commits or PRs.
+- Maintainer-only notes about the live deployment live in `.local/NOTES.md`, which is git-ignored and
+  exists only on the maintainer's machine. Read it if present; never copy its contents into tracked
+  files, issues or PRs.
 
 ## Releases
 
