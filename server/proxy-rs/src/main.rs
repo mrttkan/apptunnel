@@ -5,7 +5,15 @@ use apptunnel_tcp_proxy::{
 };
 use socket2::{Domain, Protocol, Socket, Type};
 
-fn main() -> std::io::Result<()> {
+fn main() {
+    // Plain message and exit code 1 (the default would print the error's Debug form).
+    if let Err(e) = run() {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> std::io::Result<()> {
     let host = std::env::var("APPTUNNEL_PROXY_HOST").unwrap_or_else(|_| DEFAULT_LISTEN_HOST.into());
     // One thread by default: the proxy is I/O-bound and the VM is small. Set APPTUNNEL_PROXY_WORKERS=2+ to use more cores.
     let workers: usize = std::env::var("APPTUNNEL_PROXY_WORKERS")
