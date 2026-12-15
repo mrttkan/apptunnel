@@ -90,19 +90,21 @@ pub fn original_destination(sock: &TcpStream) -> io::Result<(String, u16)> {
 }
 
 /// This VM's IPv4 addresses plus 127.0.0.1, as `local_ipv4_addresses()` in Python.
-pub fn local_ipv4_addresses() -> Vec<String> {
+///
+/// getifaddrs(3) runs over a netlink socket in glibc, so a systemd unit with
+/// `RestrictAddressFamilies=AF_INET AF_UNIX` makes it fail. The error is returned instead of being
+/// swallowed: an empty list would quietly reduce the own-address check to 127.0.0.1.
+pub fn local_ipv4_addresses() -> io::Result<Vec<String>> {
     let mut out = vec!["127.0.0.1".to_string()];
-    if let Ok(ifaces) = if_addrs::get_if_addrs() {
-        for i in ifaces {
-            if let std::net::IpAddr::V4(a) = i.ip() {
-                let s = a.to_string();
-                if !out.contains(&s) {
-                    out.push(s);
-                }
+    for i in if_addrs::get_if_addrs()? {
+        if let std::net::IpAddr::V4(a) = i.ip() {
+            let s = a.to_string();
+            if !out.contains(&s) {
+                out.push(s);
             }
         }
     }
-    out
+    Ok(out)
 }
 
 pub fn tune(sock: &TcpStream) {

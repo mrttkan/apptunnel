@@ -49,13 +49,20 @@ On the VM, as root, after building or copying the binary:
 
 ```
 install -m 0755 target/release/apptunnel-tcp-proxy /opt/apptunnel-proxy/apptunnel-tcp-proxy
-systemctl edit apptunnel-tcp-proxy        # override ExecStart:
+systemctl edit apptunnel-tcp-proxy        # override ExecStart and allow netlink:
 #   [Service]
 #   ExecStart=
 #   ExecStart=/opt/apptunnel-proxy/apptunnel-tcp-proxy
+#   RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
 systemctl restart apptunnel-tcp-proxy
 journalctl -u apptunnel-tcp-proxy -f      # expect the usual connect/close lines
 ```
+
+The unit written by `setup-proxy.sh` allows only `AF_INET AF_UNIX`. The Rust proxy lists the host's
+addresses with getifaddrs(3), which glibc implements over netlink, so the override must add `AF_NETLINK`
+(the lists are merged). Without it the proxy stops at start with "cannot list this host's IPv4
+addresses" rather than running with an incomplete own-address check. The Python proxy uses
+`SIOCGIFADDR` ioctls on an `AF_INET` socket and does not need netlink.
 
 Going back is `systemctl revert apptunnel-tcp-proxy && systemctl restart apptunnel-tcp-proxy`.
 `APPTUNNEL_PROXY_WORKERS=2` (or more) uses more cores; the default is one thread.
