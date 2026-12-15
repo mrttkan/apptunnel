@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve AppTunnel. `master` is protected: every change goes through a pull request that passes CI and is reviewed by the owner.
+Thanks for helping improve AppTunnel. `master` is protected: every change goes through a pull request that passes CI and is reviewed by the owner. Project layout and conventions are summarised in [AGENTS.md](AGENTS.md).
 
 ## Workflow
 
@@ -11,6 +11,8 @@ Thanks for helping improve AppTunnel. `master` is protected: every change goes t
    dotnet test AppTunnel.sln -p:NuGetAudit=false
    python -m unittest discover -s server/proxy -v   # relay tests need Linux
    bash server/test_lib.sh
+   shellcheck -x server/*.sh server/proxy/*.sh
+   cd server/proxy-rs && cargo fmt --check && cargo test --locked   # if the Rust proxy changed
    ```
 4. For UI changes, check the app with the safe build, which needs no admin rights and changes no routes:
    ```powershell

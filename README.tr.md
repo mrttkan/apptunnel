@@ -79,7 +79,7 @@ Klasik SOCKS/HTTP vekil sunucu araçları uygulamanın proxy desteği sunmasın�
 
 ## Geliştirme
 
-İstemci için Windows'ta .NET 10 SDK, sunucu testleri için Python 3 ve Bash gerekir:
+İstemci için Windows'ta .NET 10 SDK, sunucu testleri için Python 3 ve Bash, isteğe bağlı Rust proxy için Rust araç zinciri gerekir:
 
 ```powershell
 dotnet test AppTunnel.sln -p:NuGetAudit=false
@@ -88,9 +88,10 @@ dotnet test AppTunnel.sln -p:NuGetAudit=false
 ```bash
 python -m unittest discover -s server/proxy -v
 bash server/test_lib.sh
+cd server/proxy-rs && cargo test --locked
 ```
 
-Yönetici yetkisi veya rota değişikliği olmadan arayüzü denemek için `-c DryRun --demo-data` ile derleyip çalıştırabilirsiniz. Ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md).
+Yönetici yetkisi veya rota değişikliği olmadan arayüzü denemek için `-c DryRun --demo-data` ile derleyip çalıştırabilirsiniz. Ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md); proje yapısı ve kurallar için [AGENTS.md](AGENTS.md).
 
 ## Tarihçe
 

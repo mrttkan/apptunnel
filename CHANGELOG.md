@@ -2,7 +2,22 @@
 
 All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each version matches a [release](https://github.com/mrttkan/apptunnel/releases).
 
-## v8.0.0 — AppTunnel
+## Unreleased
+
+### Added
+- Rust build of the split-TCP relay (`server/proxy-rs`), an opt-in drop-in replacement for the Python proxy with the same destination policy and lower CPU and memory use. It stops at start, with a clear message, when it cannot list the host's IPv4 addresses.
+- CI: Rust proxy job (`cargo fmt --check`, `cargo test --locked`, start inside a systemd sandbox), Dependabot (NuGet, Actions) and CodeQL (C#, Python, Actions).
+- `AGENTS.md` with project layout, commands and repository rules.
+
+### Changed
+- The client matches the tunnel interface and its routes by the subnet in the profile's `Address` line instead of a fixed `10.66.66.` prefix, and retries TCP table reads when the buffer is too small.
+- `add-peer.sh` and `remove-peer.sh` serialise on a shared lock; `uninstall.sh` also removes the TCP proxy (when installed) and the disabled-peer directory.
+- Static release badge in the READMEs; refreshed screenshots.
+
+### Removed
+- Design and plan notes for the v8 rename (`docs/superpowers/`); lasting rules moved to `AGENTS.md`.
+
+## v8.0.0 — AppTunnel — 2026-12-07
 
 ### Changed
 - Renamed the project, solution, executable, service, and server units from BDO Tunnel (`BdoTunnel`) to **AppTunnel** (`AppTunnel`, `wg-apptunnel`, `apptunnel-tcp-proxy`).
@@ -77,4 +92,4 @@ All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep
 - First release: WPF client that routes only game server networks through a WireGuard tunnel.
 - Scoped WireGuard server scripts (setup, add/list/remove peer, clean uninstall that restores forwarding state).
 
-[v7]: https://github.com/mrttkan/bdo-tunnel/releases/tag/v7
+[v7]: https://github.com/mrttkan/apptunnel/releases/tag/v7
