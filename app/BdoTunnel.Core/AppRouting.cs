@@ -57,7 +57,7 @@ public static class AppsDocumentJson
         return new AppsDocument { Apps = normalized, ManualPrefixes = ServerList.ParseValidEntries(string.Join(Environment.NewLine, document.ManualPrefixes)).ToList(), LastGameServerIp = document.LastGameServerIp, LastGameServerPort = document.LastGameServerPort };
     }
     private static LearnedPrefix? NormalizeLearned(LearnedPrefix prefix) =>
-        ServerPrefix.TryNormalize(prefix.Prefix, out var normalized) && normalized != "92.5.137.228/32"
+        ServerPrefix.TryNormalize(prefix.Prefix, out var normalized) && !TunnelServer.Is(normalized)
             ? prefix with { Prefix = normalized }
             : null;
 }
@@ -73,10 +73,10 @@ public static class AppRoutes
     {
         var prefixes = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var (prefix, _) in BdoServers.BuiltIn) prefixes.Add(prefix);
-        foreach (var prefix in document.ManualPrefixes) if (ServerPrefix.TryNormalize(prefix, out var value) && value != "92.5.137.228/32") prefixes.Add(value);
+        foreach (var prefix in document.ManualPrefixes) if (ServerPrefix.TryNormalize(prefix, out var value) && !TunnelServer.Is(value)) prefixes.Add(value);
         foreach (var app in document.Apps.Where(app => app.Enabled))
             foreach (var prefix in app.Prefixes)
-                if (ServerPrefix.TryNormalize(prefix.Prefix, out var value) && value != "92.5.137.228/32") prefixes.Add(value);
+                if (ServerPrefix.TryNormalize(prefix.Prefix, out var value) && !TunnelServer.Is(value)) prefixes.Add(value);
         return prefixes.ToArray();
     }
 

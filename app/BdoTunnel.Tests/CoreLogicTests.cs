@@ -127,7 +127,7 @@ public class CoreLogicTests
     [Fact]
     public void Profile_normalization_forces_split_tunnel_and_strips_dns()
     {
-        var profile = WireGuardProfile.Normalize("[Interface]\nPrivateKey = key\nAddress = 10.66.66.2/32\nDNS = 1.1.1.1\nTable = auto\n\n[Peer]\nPublicKey = server\nAllowedIPs = 10.66.66.0/24\nEndpoint = 92.5.137.228:51820\n");
+        var profile = WireGuardProfile.Normalize("[Interface]\nPrivateKey = key\nAddress = 10.66.66.2/32\nDNS = 1.1.1.1\nTable = auto\n\n[Peer]\nPublicKey = server\nAllowedIPs = 10.66.66.0/24\nEndpoint = 203.0.113.10:51820\n");
         Assert.Contains("Table = off", profile);
         Assert.Contains("AllowedIPs = 0.0.0.0/0", profile);
         Assert.DoesNotContain("DNS", profile, StringComparison.OrdinalIgnoreCase);
@@ -158,14 +158,15 @@ public class CoreLogicTests
     [Fact]
     public void Learning_widens_public_ip_deduplicates_and_filters_private_and_endpoint()
     {
-        var result = ServerPrefix.FromLearnedAddresses(new[] { "8.8.8.17", "8.8.8.99", "10.1.2.3", "92.5.137.228", "127.0.0.1" }, 24);
+        TunnelServer.Set("203.0.113.10");
+        var result = ServerPrefix.FromLearnedAddresses(new[] { "8.8.8.17", "8.8.8.99", "10.1.2.3", "203.0.113.10", "127.0.0.1" }, 24);
         Assert.Equal(new[] { "8.8.8.0/24" }, result);
     }
 
     [Fact]
     public void Wg_dump_parses_peer_counters_and_handshake()
     {
-        const string dump = "private\t51820\t0\nserverkey\tpsk\t92.5.137.228:51820\t0.0.0.0/0\t1710000000\t2048\t4096\t25\n";
+        const string dump = "private\t51820\t0\nserverkey\tpsk\t203.0.113.10:51820\t0.0.0.0/0\t1710000000\t2048\t4096\t25\n";
         var peer = WireGuardDump.Parse(dump).Single();
         Assert.Equal("serverkey", peer.PublicKey);
         Assert.Equal(1710000000, peer.LatestHandshakeUnix);
@@ -238,5 +239,16 @@ public class CoreLogicTests
     private sealed class FakeProfiles(string profilePath) : IProfileStore
     {
         public Task<string?> GetProfilePathAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(profilePath);
+    }
+
+    [Fact]
+    public void Tunnel_server_comes_from_profile_endpoint_and_is_never_routed()
+    {
+        TunnelServer.SetFromProfile("[Peer]\nEndpoint = 203.0.113.10:51820\n");
+        Assert.True(TunnelServer.Is("203.0.113.10/32"));
+        Assert.Empty(ServerList.Parse("203.0.113.10\n"));
+        Assert.DoesNotContain("203.0.113.10/32", AppRoutes.BuildUnion(new AppsDocument { ManualPrefixes = ["203.0.113.10/32"] }));
+        TunnelServer.Set(null);
+        Assert.False(TunnelServer.Is("203.0.113.10/32"));
     }
 }

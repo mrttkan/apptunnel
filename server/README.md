@@ -6,7 +6,7 @@ Bu betikler Ubuntu 24.04 için `wg-bdo` arayüzünü kurar. Üretim Docker uygul
 
 1. Sunucuda bu dizini gözden geçirip `sudo bash setup.sh` çalıştırın.
 2. Oracle Cloud VCN Security List üzerinde sunucuya gelen **UDP 51820** trafiğine izin verin. Sunucu tarafındaki iptables kuralı bu bulut güvenlik kuralının yerini tutmaz.
-3. Bir arkadaş için `sudo bash add-peer.sh arkadas1` çalıştırın. Çıktıdaki profili güvenli bir yoldan iletin. Profil özel anahtar içerir; paylaşım sonrası dosyayı güvenli tutun.
+3. Bir arkadaş için `sudo bash add-peer.sh arkadas1` çalıştırın. Çıktıdaki profili güvenli bir yoldan iletin. Profil özel anahtar içerir; paylaşım sonrası dosyayı güvenli tutun. Profildeki `Endpoint` sunucunun genel IPv4 adresinden kendiliğinden alınır; farklıysa `SERVER_ENDPOINT=alanadi:51820 sudo -E bash add-peer.sh arkadas1` ile verin.
 4. Eşleri `sudo bash list-peers.sh` ile listeleyin; `sudo bash remove-peer.sh arkadas1` ile kaldırın.
 5. Sunucuyu kaldırmak için `sudo bash uninstall.sh` çalıştırın.
 

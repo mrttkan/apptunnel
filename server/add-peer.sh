@@ -22,6 +22,7 @@ umask 077
 PRIVATE=$(wg genkey)
 PUBLIC=$(printf '%s' "$PRIVATE" | wg pubkey)
 PSK=$(wg genpsk)
+SERVER_ENDPOINT="${SERVER_ENDPOINT:-$(curl -4 -fsS https://ifconfig.me):51820}"
 SERVER_PUBLIC=$(wg show wg-bdo public-key)
 CLIENT_TMP=$(mktemp)
 PEER_TMP=$(mktemp)
@@ -36,7 +37,7 @@ Table = off
 [Peer]
 PublicKey = $SERVER_PUBLIC
 PresharedKey = $PSK
-Endpoint = 92.5.137.228:51820
+Endpoint = $SERVER_ENDPOINT
 AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 EOF
