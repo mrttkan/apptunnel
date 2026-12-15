@@ -42,6 +42,17 @@ apptunnel_require_endpoint() {
   fi
 }
 
+# Peer ekleyen/silen betikler aynı anda çalışırsa ikisi de aynı boş adresi seçebilir ya da
+# biri diğerinin yazdığı yapılandırmayı ezebilir. Bu kilit onları sıraya sokar.
+apptunnel_lock() {
+  local lock_file=${APPTUNNEL_LOCK:-/run/apptunnel.lock}
+  exec 9>"$lock_file"
+  if ! flock -w "${APPTUNNEL_LOCK_WAIT:-30}" 9; then
+    echo "Another AppTunnel peer operation is still running ($lock_file); try again." >&2
+    return 1
+  fi
+}
+
 apptunnel_require_root() {
   if [[ $EUID -ne 0 ]]; then echo "Run this script with sudo." >&2; exit 1; fi
 }
