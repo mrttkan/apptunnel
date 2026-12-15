@@ -23,6 +23,21 @@ public static class WireGuardProfile
         }
         return null;
     }
+    /// <summary>Tünel alt ağının sabit varsayılanı (sunucunun WG_SUBNET varsayılanı 10.66.66.0/24).</summary>
+    public const string DefaultSubnetPrefix = "10.66.66.";
+
+    /// <summary>
+    /// Profil adresinin /24 öneki (10.70.1.5 -> "10.70.1."). Sunucu WG_SUBNET ile başka bir /24
+    /// kullanabildiği için arayüz ve rota tespiti sabit 10.66.66. yerine bunu kullanır. Adres yoksa
+    /// ya da IPv4 değilse varsayılan döner.
+    /// </summary>
+    public static string SubnetPrefix(string? address)
+    {
+        if (address is null || !IPAddress.TryParse(address, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork) return DefaultSubnetPrefix;
+        var bytes = ip.GetAddressBytes();
+        return $"{bytes[0]}.{bytes[1]}.{bytes[2]}.";
+    }
+
     /// <summary>IPv4 address of the [Peer] Endpoint line (e.g. 198.51.100.42:51820 -> 198.51.100.42); null for hostnames.</summary>
     public static string? GetEndpointHost(string text)
     {
