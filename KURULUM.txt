@@ -1,4 +1,4 @@
-﻿BDO TUNNEL v7 — KURULUM VE KULLANIM
+﻿BDO TUNNEL v1 — KURULUM VE KULLANIM
 
 NE DEGISTI?
 - Kanal ve Solare gecislerinde kopmaya yol acan hata giderildi: uygulama artik

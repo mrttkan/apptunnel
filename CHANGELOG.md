@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 All notable changes to BDO Tunnel. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each version matches a [release](https://github.com/mrttkan/bdo-tunnel/releases).
 
@@ -7,7 +7,7 @@ All notable changes to BDO Tunnel. The format follows [Keep a Changelog](https:/
 ### Added
 - Guide for routing other apps through the tunnel, with Discord as the example (`docs/diger-uygulamalar.md`).
 
-## [v7] — 2026-11-30
+## [v1-bdo] — 2026-11-30
 
 ### Added
 - Built-in map of known BDO server networks, so the client is tunneled from the moment it connects.
@@ -65,4 +65,4 @@ All notable changes to BDO Tunnel. The format follows [Keep a Changelog](https:/
 - First release: WPF client that routes only game server networks through a WireGuard tunnel.
 - Scoped WireGuard server scripts (setup, add/list/remove peer, clean uninstall that restores forwarding state).
 
-[v7]: https://github.com/mrttkan/bdo-tunnel/releases/tag/v7
+[v1-bdo]: https://github.com/mrttkan/apptunnel/releases/tag/v1-bdo
