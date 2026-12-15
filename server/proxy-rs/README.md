@@ -2,8 +2,8 @@
 
 A Rust port of `server/proxy/apptunnel-tcp-proxy.py`. It is a drop-in replacement: same listen
 address (`APPTUNNEL_PROXY_HOST`, default `10.66.66.1`), same port (15820), same destination policy,
-same limits and timeouts, and the same `connect` / `close` log lines. The Python proxy is unchanged
-and stays the default; `setup-proxy.sh` is not modified on this branch.
+same limits and timeouts, and the same `connect` / `close` log lines. The Python proxy stays the
+default and `setup-proxy.sh` installs it; switching to the Rust binary is a manual, opt-in step (below).
 
 ## What is kept the same
 
@@ -27,7 +27,7 @@ looser.
 The policy is the part that has to match exactly. It was checked against the Python function with
 [rust-anything](https://github.com/erkamyaman/rust-anything): 855 recorded cases and 99 held-out
 inputs, results and error messages included. That check caught one table mistake (192.0.0.0/24) before
-this branch. `tests/policy_cases.tsv` keeps 630 of those cases as a unit test. Note that the Python
+the port was merged. `tests/policy_cases.tsv` keeps 630 of those cases as a unit test. Note that the Python
 proxy's answer depends on the Python version on the server, because `ipaddress` changed its table in
 3.13; the Rust port pins the 3.13 behaviour.
 
@@ -35,8 +35,8 @@ proxy's answer depends on the Python version on the server, because `ipaddress` 
 
 ```
 cd server/proxy-rs
-cargo test
-cargo build --release   # target/release/apptunnel-tcp-proxy
+cargo test --locked
+cargo build --release --locked   # target/release/apptunnel-tcp-proxy
 ```
 
 The tests cover the policy and the same relay scenarios as `server/proxy/test_proxy.py` (relay and
@@ -45,7 +45,8 @@ silent timeout), plus the per-client limit and a refused destination.
 
 ## Switching the server to it
 
-On the VM, as root, after building or copying the binary:
+On the server, as root, after `setup-proxy.sh` has installed the Python proxy and you have built or
+copied the binary:
 
 ```
 install -m 0755 target/release/apptunnel-tcp-proxy /opt/apptunnel-proxy/apptunnel-tcp-proxy
@@ -72,7 +73,7 @@ Going back is `systemctl revert apptunnel-tcp-proxy && systemctl restart apptunn
 Loopback on a 4-core cloud VM, proxy pinned to one core, load generator and target on other cores.
 The Python numbers run the real `relay()` from `apptunnel-tcp-proxy.py` with a fixed destination.
 
-| Test | Python (current, 4 KiB) | Rust port (this branch) |
+| Test | Python (4 KiB buffer) | Rust port |
 |---|---|---|
 | Bulk transfer, 8 connections | 205 MB/s | 890 MB/s |
 | 50 connections, 64-byte ping-pong | 21,400 msg/s, p50 2.3 ms, p99 3.8 ms | 53,200 msg/s, p50 0.9 ms, p99 1.6 ms |
@@ -81,5 +82,5 @@ The Python numbers run the real `relay()` from `apptunnel-tcp-proxy.py` with a f
 | Memory, 1000 open connections | 35.5 MB | 20.9 MB |
 
 These are loopback numbers, not a WireGuard path over the internet. With a few users and tens of
-milliseconds of internet round trip, the proxy's own sub-millisecond delay is not what players feel;
+milliseconds of internet round trip, the proxy's own sub-millisecond delay is not what users feel;
 the gain is mostly CPU and memory headroom on a small VM, and room for more users per server.

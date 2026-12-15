@@ -79,7 +79,7 @@ Conventional SOCKS/HTTP proxy tools or full-device VPNs either require per-app p
 
 ## Development
 
-Requires the .NET 10 SDK on Windows for the client, and Python 3 / Bash on Linux for server tests:
+Requires the .NET 10 SDK on Windows for the client, Python 3 / Bash on Linux for server tests, and a Rust toolchain for the optional Rust proxy:
 
 ```powershell
 dotnet test AppTunnel.sln -p:NuGetAudit=false
@@ -88,9 +88,10 @@ dotnet test AppTunnel.sln -p:NuGetAudit=false
 ```bash
 python -m unittest discover -s server/proxy -v
 bash server/test_lib.sh
+cd server/proxy-rs && cargo test --locked
 ```
 
-For UI work without administrator privileges or route changes, build and run with `-c DryRun --demo-data`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+For UI work without administrator privileges or route changes, build and run with `-c DryRun --demo-data`. See [CONTRIBUTING.md](CONTRIBUTING.md) and, for project layout and conventions, [AGENTS.md](AGENTS.md).
 
 ## History
 

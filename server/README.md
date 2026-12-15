@@ -53,9 +53,12 @@ sudo ./server/proxy/proxy-status.sh
 sudo ./server/proxy/remove-proxy.sh
 ```
 
+An opt-in Rust build of the same relay, with lower CPU and memory use, is in [`proxy-rs/`](proxy-rs/README.md).
+
 ## Server tests
 
 ```bash
 bash server/test_lib.sh
 python3 -m unittest discover -s server/proxy -v
+(cd server/proxy-rs && cargo test --locked)
 ```
