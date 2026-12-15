@@ -18,4 +18,15 @@ printf 'PUBLIC_ENDPOINT=x\nWAN_IFACE=eth9\nWG_SUBNET=10.1.0.0/16\n' > "$tmp/c.en
 APPTUNNEL_ENV="$tmp/c.env" bash -c "source '$HERE/lib.sh'; apptunnel_load" 2>/dev/null
 check "non-/24 subnet rejected" "$?" "1"
 
+# Kilit: başka bir işlem tutarken ikinci peer işlemi beklemeden (WAIT=0) reddedilir
+printf 'PUBLIC_ENDPOINT=x\nWAN_IFACE=eth9\n' > "$tmp/d.env"
+( flock 8; sleep 2 ) 8>"$tmp/lock" &
+holder=$!
+sleep 0.3
+APPTUNNEL_ENV="$tmp/d.env" APPTUNNEL_LOCK="$tmp/lock" APPTUNNEL_LOCK_WAIT=0 bash -c "source '$HERE/lib.sh'; apptunnel_load && apptunnel_lock" 2>/dev/null
+check "lock held elsewhere fails" "$?" "1"
+wait "$holder"
+APPTUNNEL_ENV="$tmp/d.env" APPTUNNEL_LOCK="$tmp/lock" APPTUNNEL_LOCK_WAIT=0 bash -c "source '$HERE/lib.sh'; apptunnel_load && apptunnel_lock"
+check "free lock is taken" "$?" "0"
+
 exit $fail
