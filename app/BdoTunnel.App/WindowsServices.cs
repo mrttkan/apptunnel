@@ -82,6 +82,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         DryRun |= dryRun;
         try { Directory.CreateDirectory(DataDirectory); if (!DryRun) RestrictDirectory(DataDirectory); }
         catch (Exception ex) { Log("Veri klasörü oluşturulamadı: " + ex); }
+        try { if (File.Exists(ProfilePath)) TunnelServer.SetFromProfile(File.ReadAllText(ProfilePath)); } catch { }
         LoadOwnedRoutes();
         try
         {
@@ -249,7 +250,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     {
         // The game target may now resolve through BdoTunnel. Select the physical interface
         // from the WireGuard endpoint bypass route instead, then bind the direct probe to it.
-        var endpoint = "203.0.113.10";
+        string? endpoint = null;
         try
         {
             foreach (var line in File.ReadAllLines(ProfilePath))
@@ -261,7 +262,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
                 if (IPAddress.TryParse(host, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork) endpoint = host;
                 break;
             }
-            if (!IPAddress.TryParse(endpoint, out var ip)) return null;
+            if (endpoint is null || !IPAddress.TryParse(endpoint, out var ip)) return null;
             return GetBestRoute(BitConverter.ToUInt32(ip.GetAddressBytes()), 0, out var route) == 0 ? PhysicalIpv4Address((int)route.InterfaceIndex) : null;
         }
         catch { return null; }
@@ -333,6 +334,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         var normalized = WireGuardProfile.Normalize(text);
         await File.WriteAllTextAsync(ProfilePath, normalized, ct);
         if (!DryRun) RestrictFile(ProfilePath);
+        TunnelServer.SetFromProfile(normalized);
         Log("WireGuard profili içe aktarıldı.");
     }
     public async Task<string?> GetProfilePathAsync(CancellationToken ct) => File.Exists(ProfilePath) ? ProfilePath : null;
@@ -435,7 +437,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         var fullTunnelRoute = AppRoutes.FullTunnelPrefixes.Contains(prefix, StringComparer.Ordinal);
         var normalized = prefix;
         if (!fullTunnelRoute && !ServerPrefix.TryNormalize(prefix, out normalized)) return;
-        if (normalized == "203.0.113.10/32") return;
+        if (TunnelServer.Is(normalized)) return;
         if (ownedRoutes.Contains(normalized)) return;
         var index = FindTunnelInterface();
         if (index < 0) throw new InvalidOperationException("BdoTunnel arayüzü bulunamadı.");
@@ -453,7 +455,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     public async Task RemoveGameRouteAsync(string prefix, CancellationToken cancellationToken)
     {
         if (DryRun) { Log("DRY-RUN: rota silme no-op: " + prefix); ownedRoutes.Remove(prefix); return; }
-        if (!ownedRoutes.Contains(prefix) || prefix == "203.0.113.10/32") return;
+        if (!ownedRoutes.Contains(prefix) || TunnelServer.Is(prefix)) return;
         var pieces = prefix.Split('/');
         try { await RunAsync("route.exe", ["DELETE", pieces[0], "MASK", PrefixMask(int.Parse(pieces[1])), "0.0.0.0"], cancellationToken, allowFailure: true); } catch { }
         ownedRoutes.Remove(prefix);
@@ -466,7 +468,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         vmRouteAddress = null; vmRouteInterface = -1;
         foreach (var prefix in ownedRoutes.ToArray())
         {
-            if (prefix == "203.0.113.10/32") continue;
+            if (TunnelServer.Is(prefix)) continue;
             var pieces = prefix.Split('/');
             try { await RunAsync("route.exe", ["DELETE", pieces[0], "MASK", PrefixMask(int.Parse(pieces[1])), "0.0.0.0"], cancellationToken); }
             catch { }
@@ -522,7 +524,7 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         foreach (var prefix in ownedRoutes.ToArray())
         {
             var p = prefix.Split('/');
-            if (prefix != "203.0.113.10/32")
+            if (!TunnelServer.Is(prefix))
                 try { Process.Start(new ProcessStartInfo("route.exe", $"DELETE {p[0]} MASK {PrefixMask(int.Parse(p[1]))} 0.0.0.0") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(3000); } catch { }
             ownedRoutes.Remove(prefix);
         }

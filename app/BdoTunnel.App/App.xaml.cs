@@ -44,7 +44,7 @@ public partial class App : System.Windows.Application
                 }
             }
             if (fakeProfile && !File.Exists(AppServices.ProfilePath))
-                await Services.ImportProfileAsync("[Interface]\nPrivateKey = dry-run-placeholder\nAddress = 10.66.66.2/32\n\n[Peer]\nPublicKey = dry-run-placeholder\nAllowedIPs = 0.0.0.0/0\nEndpoint = 203.0.113.10:51820\n", CancellationToken.None);
+                await Services.ImportProfileAsync("[Interface]\nPrivateKey = dry-run-placeholder\nAddress = 10.66.66.2/32\n\n[Peer]\nPublicKey = dry-run-placeholder\nAllowedIPs = 0.0.0.0/0\nEndpoint = 198.51.100.1:51820\n", CancellationToken.None);
         }
         catch (Exception ex) { Services.Log("Başlatma hatası:" + Environment.NewLine + ex); }
         var window = new MainWindow();

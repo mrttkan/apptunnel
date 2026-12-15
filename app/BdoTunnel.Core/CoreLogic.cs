@@ -118,7 +118,7 @@ public static class ServerList
             var item = raw.Split('#', 2)[0].Trim();
             if (item.Length == 0) continue;
             if (!ServerPrefix.TryNormalize(item, out var normalized)) throw new FormatException($"Geçersiz IPv4/CIDR: {item}");
-            if (!normalized.StartsWith("203.0.113.10/", StringComparison.Ordinal)) result.Add(normalized);
+            if (!TunnelServer.Is(normalized)) result.Add(normalized);
         }
         return result.ToArray();
     }
@@ -129,7 +129,7 @@ public static class ServerList
         foreach (var raw in text.Replace("\r", "").Split('\n'))
         {
             var item = raw.Split('#', 2)[0].Trim();
-            if (ServerPrefix.TryNormalize(item, out var normalized) && normalized != "203.0.113.10/32") result.Add(normalized);
+            if (ServerPrefix.TryNormalize(item, out var normalized) && !TunnelServer.Is(normalized)) result.Add(normalized);
         }
         return result.ToArray();
     }
@@ -152,7 +152,7 @@ public static class ServerPrefix
         var results = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var address in addresses)
         {
-            if (!TryGetV4(address, out var value) || IsNonPublic(value) || value == 0xcb00710a) continue;
+            if (!TryGetV4(address, out var value) || IsNonPublic(value) || TunnelServer.IsAddress(value)) continue;
             var mask = prefixLength == 0 ? 0u : uint.MaxValue << (32 - prefixLength);
             results.Add($"{Format(value & mask)}/{prefixLength}");
         }
@@ -280,7 +280,8 @@ public sealed class TunnelCoordinator(ITunnelService tunnel, IRouteManager route
     {
         var path = await profiles.GetProfilePathAsync(cancellationToken) ?? throw new InvalidOperationException("Önce WireGuard profili ekleyin.");
         await tunnel.InstallAsync(path, cancellationToken);
-        var endpoint = WireGuardProfile.GetEndpointHost(await File.ReadAllTextAsync(path, cancellationToken)) ?? "203.0.113.10";
+        var endpoint = WireGuardProfile.GetEndpointHost(await File.ReadAllTextAsync(path, cancellationToken)) ?? throw new InvalidOperationException("Profilde IPv4 Endpoint yok.");
+        TunnelServer.Set(endpoint);
         await routes.AddEndpointBypassAsync(endpoint, cancellationToken);
     }
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -289,4 +290,19 @@ public sealed class TunnelCoordinator(ITunnelService tunnel, IRouteManager route
         await tunnel.UninstallAsync("BdoTunnel", cancellationToken);
     }
     public async Task CleanupAsync(CancellationToken cancellationToken) => await StopAsync(cancellationToken);
+}
+
+/// <summary>WireGuard sunucusunun adresi; profildeki Endpoint satırından gelir, kodda sabit tutulmaz.
+/// Sunucunun kendi adresi hiçbir zaman tünel rotası olarak eklenmez.</summary>
+public static class TunnelServer
+{
+    private static uint? address;
+    public static string? Host => address is uint value ? new IPAddress(BitConverter.GetBytes(value).Reverse().ToArray()).ToString() : null;
+    public static void Set(string? host) =>
+        address = host is not null && IPAddress.TryParse(host, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork
+            ? BitConverter.ToUInt32(ip.GetAddressBytes().Reverse().ToArray())
+            : null;
+    public static void SetFromProfile(string? text) => Set(text is null ? null : WireGuardProfile.GetEndpointHost(text));
+    public static bool IsAddress(uint value) => address == value;
+    public static bool Is(string normalizedPrefix) => Host is string host && normalizedPrefix.StartsWith(host + "/", StringComparison.Ordinal);
 }

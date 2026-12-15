@@ -158,6 +158,7 @@ public class CoreLogicTests
     [Fact]
     public void Learning_widens_public_ip_deduplicates_and_filters_private_and_endpoint()
     {
+        TunnelServer.Set("203.0.113.10");
         var result = ServerPrefix.FromLearnedAddresses(new[] { "8.8.8.17", "8.8.8.99", "10.1.2.3", "203.0.113.10", "127.0.0.1" }, 24);
         Assert.Equal(new[] { "8.8.8.0/24" }, result);
     }
@@ -238,5 +239,16 @@ public class CoreLogicTests
     private sealed class FakeProfiles(string profilePath) : IProfileStore
     {
         public Task<string?> GetProfilePathAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(profilePath);
+    }
+
+    [Fact]
+    public void Tunnel_server_comes_from_profile_endpoint_and_is_never_routed()
+    {
+        TunnelServer.SetFromProfile("[Peer]\nEndpoint = 203.0.113.10:51820\n");
+        Assert.True(TunnelServer.Is("203.0.113.10/32"));
+        Assert.Empty(ServerList.Parse("203.0.113.10\n"));
+        Assert.DoesNotContain("203.0.113.10/32", AppRoutes.BuildUnion(new AppsDocument { ManualPrefixes = ["203.0.113.10/32"] }));
+        TunnelServer.Set(null);
+        Assert.False(TunnelServer.Is("203.0.113.10/32"));
     }
 }
