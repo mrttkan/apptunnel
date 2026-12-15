@@ -6,6 +6,7 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/lib.sh"
 apptunnel_require_root
 apptunnel_load
+apptunnel_lock
 apptunnel_require_endpoint
 if [[ $# -ne 1 || ! $1 =~ ^[a-z0-9_-]{1,32}$ ]]; then echo "Usage: sudo $0 <name> (1-32 of a-z 0-9 _ -)" >&2; exit 2; fi
 NAME=$1
