@@ -28,6 +28,20 @@ public class CoreLogicTests
     public void Profile_address_is_read_for_identity_display()
         => Assert.Equal("10.66.66.3", WireGuardProfile.GetAddress("[Interface]\nAddress = 10.66.66.3/32\nPrivateKey = secret\n"));
 
+    [Theory]
+    [InlineData("10.66.66.3", "10.66.66.")]
+    [InlineData("10.70.1.5", "10.70.1.")]
+    [InlineData("192.168.200.2", "192.168.200.")]
+    [InlineData(null, "10.66.66.")]
+    [InlineData("not-an-ip", "10.66.66.")]
+    [InlineData("fd00::2", "10.66.66.")]
+    public void Tunnel_subnet_prefix_comes_from_the_profile_address(string? address, string expected)
+        => Assert.Equal(expected, WireGuardProfile.SubnetPrefix(address));
+
+    [Fact]
+    public void Tunnel_subnet_prefix_follows_a_custom_server_subnet()
+        => Assert.Equal("10.70.1.", WireGuardProfile.SubnetPrefix(WireGuardProfile.GetAddress("[Interface]\nAddress = 10.70.1.4/32\nPrivateKey = secret\n")));
+
     [Fact]
     public void Remote_tcp_port_bytes_decode_in_network_order()
         => Assert.Equal(8884, RemotePortDecoder.Decode(0x22, 0xB4));
