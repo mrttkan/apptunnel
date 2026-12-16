@@ -91,9 +91,26 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         }
         catch { }
     }
+    private string? cachedProfileText;
+    private DateTime cachedProfileWriteUtc;
+
+    private string? ReadProfileTextCached()
+    {
+        try
+        {
+            if (!File.Exists(ProfilePath)) { cachedProfileText = null; cachedProfileWriteUtc = default; return null; }
+            var writeUtc = File.GetLastWriteTimeUtc(ProfilePath);
+            if (cachedProfileText is not null && writeUtc == cachedProfileWriteUtc) return cachedProfileText;
+            cachedProfileText = File.ReadAllText(ProfilePath);
+            cachedProfileWriteUtc = writeUtc;
+            return cachedProfileText;
+        }
+        catch { return null; }
+    }
+
     public AppSettings Settings { get; private set; } = new();
-    public string? ProfileAddress => File.Exists(ProfilePath) ? WireGuardProfile.GetAddress(File.ReadAllText(ProfilePath)) : null;
-    public string? EndpointIp => File.Exists(ProfilePath) ? WireGuardProfile.GetEndpointIp(File.ReadAllText(ProfilePath), resolvedEndpointIp) : null;
+    public string? ProfileAddress => ReadProfileTextCached() is { } text ? WireGuardProfile.GetAddress(text) : null;
+    public string? EndpointIp => ReadProfileTextCached() is { } text ? WireGuardProfile.GetEndpointIp(text, resolvedEndpointIp) : null;
     public List<string> KnownServers { get; set; } = [];
     public AppsDocument Apps { get; set; } = new();
     public string LastLog { get { lock (logGate) return string.Join(Environment.NewLine, logTail); } }
@@ -136,13 +153,11 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
     {
         get
         {
-            try
-            {
-                foreach (var line in File.ReadAllLines(ProfilePath))
-                    if (line.TrimStart().StartsWith("Address", StringComparison.OrdinalIgnoreCase) && line.Contains('='))
-                        return line[(line.IndexOf('=') + 1)..].Trim().Split(',')[0].Split('/')[0];
-            }
-            catch { }
+            var text = ReadProfileTextCached();
+            if (text is null) return null;
+            foreach (var line in text.Split('\n'))
+                if (line.TrimStart().StartsWith("Address", StringComparison.OrdinalIgnoreCase) && line.Contains('='))
+                    return line[(line.IndexOf('=') + 1)..].Trim().Split(',')[0].Split('/')[0];
             return null;
         }
     }
@@ -266,14 +281,18 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
         string? endpoint = null;
         try
         {
-            foreach (var line in File.ReadAllLines(ProfilePath))
+            var text = ReadProfileTextCached();
+            if (text is not null)
             {
-                var trimmed = line.Trim();
-                if (!trimmed.StartsWith("Endpoint", StringComparison.OrdinalIgnoreCase) || !trimmed.Contains('=')) continue;
-                var hostPort = trimmed[(trimmed.IndexOf('=') + 1)..].Trim();
-                var host = hostPort[..hostPort.LastIndexOf(':')];
-                if (IPAddress.TryParse(host, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork) endpoint = host;
-                break;
+                foreach (var line in text.Split('\n'))
+                {
+                    var trimmed = line.Trim();
+                    if (!trimmed.StartsWith("Endpoint", StringComparison.OrdinalIgnoreCase) || !trimmed.Contains('=')) continue;
+                    var hostPort = trimmed[(trimmed.IndexOf('=') + 1)..].Trim();
+                    var host = hostPort[..hostPort.LastIndexOf(':')];
+                    if (IPAddress.TryParse(host, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork) endpoint = host;
+                    break;
+                }
             }
             if (endpoint is null) { Log("Profilde IPv4 Endpoint yok; doğrudan yol ölçümü atlandı."); return null; }
             if (!IPAddress.TryParse(endpoint, out var ip)) return null;
