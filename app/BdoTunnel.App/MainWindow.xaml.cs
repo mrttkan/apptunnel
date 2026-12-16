@@ -380,20 +380,34 @@ public partial class MainWindow : Window
 
     private bool IsWatchedGameRunning()
     {
-        foreach (var process in Process.GetProcesses())
-            using (process)
-                try { if (services.Settings.ProcessNames.Any(name => Path.GetFileNameWithoutExtension(name).Equals(process.ProcessName, StringComparison.OrdinalIgnoreCase))) return true; } catch { }
+        foreach (var name in services.Settings.ProcessNames)
+        {
+            var bare = Path.GetFileNameWithoutExtension(name);
+            if (string.IsNullOrWhiteSpace(bare)) continue;
+            var matches = Process.GetProcessesByName(bare);
+            try { if (matches.Length > 0) return true; }
+            finally { foreach (var p in matches) p.Dispose(); }
+        }
         return false;
     }
 
-    private void RefreshAppsList()
+    private void RefreshAppsList(IReadOnlyCollection<GameConnection>? existingConnections = null)
     {
         if (AppsPanel is null) return;
         AppsPanel.Children.Clear();
-        var runningNames = Process.GetProcesses().Select(process => { using (process) try { return process.ProcessName + ".exe"; } catch { return ""; } }).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var connections = App.DemoData
+            ? null
+            : existingConnections ?? watcher.GetDetailedGameConnections(services.Apps.Apps.Select(a => a.ExeName).ToArray());
         foreach (var app in services.Apps.Apps)
         {
-            var active = runningNames.Contains(app.ExeName) || App.DemoData && app.ExeName.Equals("BlackDesert64.exe", StringComparison.OrdinalIgnoreCase);
+            var bare = Path.GetFileNameWithoutExtension(app.ExeName);
+            var active = App.DemoData && app.ExeName.Equals("BlackDesert64.exe", StringComparison.OrdinalIgnoreCase);
+            if (!active && !string.IsNullOrWhiteSpace(bare))
+            {
+                var matches = Process.GetProcessesByName(bare);
+                active = matches.Length > 0;
+                foreach (var p in matches) p.Dispose();
+            }
             var latest = app.Prefixes.Select(prefix => (DateTimeOffset?)prefix.LastSeen).Max();
             var row = new Border { Background = new SolidColorBrush(Color.FromRgb(32, 36, 47)), CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Margin = new Thickness(2, 3, 2, 3) };
             var panel = new DockPanel();
@@ -404,7 +418,9 @@ public partial class MainWindow : Window
             enabled.Checked += async (_, _) => await SetAppEnabledAsync((WatchedApp)enabled.Tag, true);
             enabled.Unchecked += async (_, _) => await SetAppEnabledAsync((WatchedApp)enabled.Tag, false);
             DockPanel.SetDock(enabled, Dock.Right); panel.Children.Add(enabled);
-            var liveCount = App.DemoData ? (app.ExeName.Equals("BlackDesert64.exe", StringComparison.OrdinalIgnoreCase) ? 6 : 0) : watcher.GetDetailedGameConnections([app.ExeName]).Count;
+            var liveCount = App.DemoData
+                ? (app.ExeName.Equals("BlackDesert64.exe", StringComparison.OrdinalIgnoreCase) ? 6 : 0)
+                : connections!.Count(c => c.ProcessName.Equals(app.ExeName, StringComparison.OrdinalIgnoreCase));
             panel.Children.Add(new TextBlock { Text = $"{app.ExeName} · {(active ? "Çalışıyor" : "Kapalı")}\n{app.Prefixes.Count} öğrenilen önek · {liveCount} canlı bağlantı\n{app.FullPath ?? "yol seçilmedi"}\nSon görülme: {(latest.HasValue ? latest.Value.ToLocalTime().ToString("g") : "—")}", TextWrapping = TextWrapping.Wrap });
             row.Child = panel; AppsPanel.Children.Add(row);
         }
@@ -561,8 +577,10 @@ public partial class MainWindow : Window
         {
             var ct = CancellationToken.None;
             tickCount++;
-            var connections = watcher.GetDetailedGameConnections(services.Settings.ProcessNames);
-            var gameRunning = IsWatchedGameRunning();
+            var uiVisible = IsVisible && WindowState != WindowState.Minimized;
+            var processNames = services.Settings.ProcessNames.ToArray();
+            var (connections, gameRunning) = await Task.Run(() =>
+                (watcher.GetDetailedGameConnections(processNames), IsWatchedGameRunning()), ct);
             var tunnelOn = TunnelToggle.IsChecked == true;
             var liveIps = connections.Select(connection => connection.Ip).ToArray();
             var isNew = false;
@@ -598,8 +616,11 @@ public partial class MainWindow : Window
             if (gameRunning && !previousGameRunning && AutoGameCheck.IsChecked == true && !tunnelOn) TunnelToggle.IsChecked = true;
             previousGameRunning = gameRunning;
 
-            UpdateLiveDisplay(connections, gameRunning);
-            if (tickCount % 5 == 1 || isNew) { RefreshAppsList(); RefreshServerList(); }
+            if (uiVisible)
+            {
+                UpdateLiveDisplay(connections, gameRunning);
+                if (tickCount % 5 == 1 || isNew) { RefreshAppsList(connections); RefreshServerList(); }
+            }
 
             try { await services.EnsureVmRouteAsync(ct); } catch (Exception ex) { services.Log("VM rotası eklenemedi: " + ex.Message); }
             var vm = tunnelOn ? await NetworkProbe.PingAsync(VmAddress(), ct) : null;
@@ -615,11 +636,16 @@ public partial class MainWindow : Window
                 await services.SaveAppsAsync(ct);
             }
             UpdateChannel(target, gameRunning);
-            var directAddress = target is null ? null : services.PhysicalAddressForEndpoint(target.Ip);
-            var tunnelAddressForProbe = tunnelOn ? services.TunnelAddress : null;
             // Her ölçüm oyun sunucusuna gerçek bir TCP bağlantısı açar; sunucuyu yormamak için 30 sn'de bir.
             var probeDue = (DateTime.UtcNow - lastGameProbeUtc).TotalSeconds >= 30;
-            if (probeDue) lastGameProbeUtc = DateTime.UtcNow;
+            string? directAddress = null;
+            string? tunnelAddressForProbe = null;
+            if (probeDue)
+            {
+                lastGameProbeUtc = DateTime.UtcNow;
+                directAddress = target is null ? null : services.PhysicalAddressForEndpoint(target.Ip);
+                tunnelAddressForProbe = tunnelOn ? services.TunnelAddress : null;
+            }
             (double?, string?) directProbe = !probeDue ? lastDirectProbe : target is { } directTarget && directAddress is not null ? await NetworkProbe.TcpPingDetailedAsync(directTarget.Ip, directTarget.Port, ct, directAddress) : (null, directAddress is null ? "fiziksel ağ adresi bulunamadı" : "hedef yok");
             (double?, string?) tunnelProbe = !probeDue ? lastTunnelProbe : target is { } tunnelTarget && tunnelAddressForProbe is not null ? await NetworkProbe.TcpPingDetailedAsync(tunnelTarget.Ip, tunnelTarget.Port, ct, tunnelAddressForProbe) : (null, tunnelAddressForProbe is null ? "tünel kapalı" : "hedef yok");
             var directGame = directProbe.Item1;
@@ -645,9 +671,9 @@ public partial class MainWindow : Window
             PingCompare.Text = target is null ? "" : $"Doğrudan {FormatPing(directStat, directReason)} · Tünel {FormatPing(tunnelStat, tunnelReason)}";
             PingVerdict.Text = target is null ? "Oyun sunucusu henüz görülmedi" : GamePingLogic.Verdict(directStat, tunnelStat);
             GameStatus.Text = $"Oyun {(gameRunning ? "açık" : "kapalı")} · {services.OwnedGameRoutes.Count} ağ tünelde{(pendingPrefixes.Count > 0 ? $" · {pendingPrefixes.Count} bekliyor" : "")}";
-            DrawGraph();
+            if (uiVisible) DrawGraph();
 
-            if (tunnelOn)
+            if (tunnelOn && uiVisible)
             {
                 var dump = await services.GetWgDumpAsync(ct);
                 var peers = WireGuardDump.Parse(dump);
