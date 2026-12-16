@@ -10,6 +10,7 @@ All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep
 - `AGENTS.md` with project layout, commands and repository rules.
 
 ### Changed
+- Reduced client background CPU and disk I/O: cached the WireGuard profile text in memory by file timestamp, moved TCP table and process polling off the UI thread with targeted `Process.GetProcessesByName` lookups, avoided repeated TCP table scans in the apps list, resolved direct probe interfaces only on the 30-second probe tick, and skipped graph drawing and `wg.exe` stats polling while the window is hidden in the tray.
 - The client matches the tunnel interface and its routes by the subnet in the profile's `Address` line instead of a fixed `10.66.66.` prefix, and retries TCP table reads when the buffer is too small.
 - `add-peer.sh` and `remove-peer.sh` serialise on a shared lock; `uninstall.sh` also removes the TCP proxy (when installed) and the disabled-peer directory.
 - Static release badge in the READMEs; refreshed screenshots.
