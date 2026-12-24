@@ -7,6 +7,7 @@ All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep
 ### Added
 - Rust build of the split-TCP relay (`server/proxy-rs`), an opt-in drop-in replacement for the Python proxy with the same destination policy and lower CPU and memory use. It stops at start, with a clear message, when it cannot list the host's IPv4 addresses.
 - CI: Rust proxy job (`cargo fmt --check`, `cargo test --locked`, start inside a systemd sandbox), Dependabot (NuGet, Actions) and CodeQL (C#, Python, Actions).
+- CI check that rejects any public IP address outside the tests.
 - `AGENTS.md` with project layout, commands and repository rules.
 
 ### Changed
