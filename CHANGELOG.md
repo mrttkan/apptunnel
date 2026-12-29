@@ -16,6 +16,9 @@ All notable changes to AppTunnel (formerly BDO Tunnel). The format follows [Keep
 - `add-peer.sh` and `remove-peer.sh` serialise on a shared lock; `uninstall.sh` also removes the TCP proxy (when installed) and the disabled-peer directory.
 - Static release badge in the READMEs; refreshed screenshots.
 
+### Fixed
+- The TCP ACK option restarted the tunnel adapter while a watched app was running and postponed the restart when none was; it now waits for the next tunnel start only while a watched app is running.
+
 ### Removed
 - Design and plan notes for the rename (`docs/superpowers/`); lasting rules moved to `AGENTS.md`.
 
