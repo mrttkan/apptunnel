@@ -180,12 +180,12 @@ public sealed class AppServices : ITunnelService, IRouteManager, IProfileStore
             if (changed) Log($"TCP ACK değerleri yazıldı: {nic.Name} {{{nic.Id}}}.");
             if ((changed || Settings.TcpAckAdapterRestartPending) && nic.OperationalStatus == OperationalStatus.Up)
             {
-                if (TcpAckOptimization.ShouldRestartAdapter(true, watchedGameRunning))
+                if (TcpAckOptimization.ShouldDeferRestart(true, watchedGameRunning))
                 {
                     Settings.TcpAckAdapterRestartPending = true;
                     Log("TCP ACK arayüz yeniden başlatması ertelendi: izlenen uygulama çalışıyor; sonraki tünel başlangıcında uygulanacak.");
                 }
-                else if (TcpAckOptimization.ShouldRestartAdapter(true, false))
+                else if (TcpAckOptimization.ShouldRestartAdapter(true, watchedGameRunning))
                 {
                     await RunAsync("netsh.exe", ["interface", "set", "interface", $"name={nic.Name}", "admin=disabled"], ct);
                     await Task.Delay(700, ct);
